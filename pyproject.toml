@@ -1,5 +1,5 @@
 [project]
-name = "adk-atendimento-demo"
+name = "adk-customer-support-agent"
 version = "0.1.0"
 description = "Agente de atendimento da transportadora fictícia LogiBR, feito com Google ADK."
 readme = "README.md"

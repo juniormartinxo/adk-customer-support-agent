@@ -1,4 +1,4 @@
-# adk-atendimento-demo
+# adk-customer-support-agent
 
 Agente de atendimento de uma transportadora fictícia, a LogiBR, feito com o
 [Google ADK](https://adk.dev) 2.16.1 em Python 3.13. Projeto de portfólio:
