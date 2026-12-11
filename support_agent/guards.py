@@ -21,18 +21,18 @@ from google.adk.tools import ToolContext
 from google.adk.tools.base_tool import BaseTool
 from google.genai import types
 
-from .mascaramento import mascarar, mascarar_texto
-from .observabilidade import conversa
+from .masking import mask, mask_text
+from .observability import conversation
 
 logger = logging.getLogger(__name__)
 
-MENSAGEM_DE_MODELO_INDISPONIVEL = (
+MODEL_UNAVAILABLE_MESSAGE = (
     "Estou com uma dificuldade técnica para responder agora. "
     "Tente de novo em alguns instantes, por favor."
 )
 
 
-def mascarar_retorno_da_tool(
+def mask_tool_result(
     tool: BaseTool,
     args: dict[str, Any],
     tool_context: ToolContext,
@@ -41,51 +41,47 @@ def mascarar_retorno_da_tool(
     """after_tool_callback: o que a tool devolveu só segue adiante mascarado."""
     if not isinstance(tool_response, dict):
         return None
-    return mascarar(tool_response)
+    return mask(tool_response)
 
 
-def mascarar_antes_do_modelo(callback_context: CallbackContext, llm_request: LlmRequest) -> None:
+def mask_before_model(callback_context: CallbackContext, llm_request: LlmRequest) -> None:
     """before_model_callback: troca o conteúdo por cópias mascaradas.
 
     Devolve None para a chamada ao modelo seguir normalmente.
     """
-    llm_request.contents = [_mascarar_conteudo(conteudo) for conteudo in llm_request.contents]
+    llm_request.contents = [_mask_content(content) for content in llm_request.contents]
     return None
 
 
-def _mascarar_conteudo(conteudo: types.Content) -> types.Content:
+def _mask_content(content: types.Content) -> types.Content:
     # Cópias, e não edição no lugar: os objetos podem ser os mesmos da sessão.
-    return conteudo.model_copy(update={"parts": [_mascarar_parte(p) for p in conteudo.parts or []]})
+    return content.model_copy(update={"parts": [_mask_part(p) for p in content.parts or []]})
 
 
-def _mascarar_parte(parte: types.Part) -> types.Part:
-    if parte.text:
-        return parte.model_copy(update={"text": mascarar_texto(parte.text)})
-    if parte.function_response and parte.function_response.response:
-        resposta = parte.function_response.model_copy(
-            update={"response": mascarar(parte.function_response.response)}
+def _mask_part(part: types.Part) -> types.Part:
+    if part.text:
+        return part.model_copy(update={"text": mask_text(part.text)})
+    if part.function_response and part.function_response.response:
+        response = part.function_response.model_copy(
+            update={"response": mask(part.function_response.response)}
         )
-        return parte.model_copy(update={"function_response": resposta})
-    if parte.function_call and parte.function_call.args:
-        chamada = parte.function_call.model_copy(
-            update={"args": mascarar(parte.function_call.args)}
-        )
-        return parte.model_copy(update={"function_call": chamada})
-    return parte
+        return part.model_copy(update={"function_response": response})
+    if part.function_call and part.function_call.args:
+        call = part.function_call.model_copy(update={"args": mask(part.function_call.args)})
+        return part.model_copy(update={"function_call": call})
+    return part
 
 
-def responder_quando_o_modelo_falha(
+def respond_when_model_fails(
     callback_context: CallbackContext, llm_request: LlmRequest, error: Exception
 ) -> LlmResponse:
     """on_model_error_callback: timeout, 503 ou cota do modelo viram uma resposta
     educada ao cliente e um erro no log, em vez de uma exceção na conversa."""
-    with conversa(callback_context.session.id):
+    with conversation(callback_context.session.id):
         logger.error(
-            "chamada ao modelo falhou",
-            extra={"erro_tipo": type(error).__name__, "erro": str(error)[:300]},
+            "model call failed",
+            extra={"error_type": type(error).__name__, "error": str(error)[:300]},
         )
     return LlmResponse(
-        content=types.Content(
-            role="model", parts=[types.Part(text=MENSAGEM_DE_MODELO_INDISPONIVEL)]
-        )
+        content=types.Content(role="model", parts=[types.Part(text=MODEL_UNAVAILABLE_MESSAGE)])
     )

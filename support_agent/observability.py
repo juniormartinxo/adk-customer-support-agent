@@ -20,33 +20,33 @@ from typing import Any
 
 from opentelemetry import metrics, trace
 
-from .mascaramento import mascarar
+from .masking import mask
 
 # --- correlation id ---------------------------------------------------------
 
 _correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 
-CABECALHO_CORRELATION_ID = "X-Correlation-ID"
+CORRELATION_ID_HEADER = "X-Correlation-ID"
 
 
-def correlation_id_atual() -> str | None:
+def current_correlation_id() -> str | None:
     return _correlation_id.get()
 
 
 @contextmanager
-def conversa(correlation_id: str | None) -> Iterator[None]:
+def conversation(correlation_id: str | None) -> Iterator[None]:
     """Tudo que for logado ou enviado à API aqui dentro leva o id da conversa."""
-    marca = _correlation_id.set(correlation_id)
+    reset_token = _correlation_id.set(correlation_id)
     try:
         yield
     finally:
-        _correlation_id.reset(marca)
+        _correlation_id.reset(reset_token)
 
 
 # --- logs -------------------------------------------------------------------
 
 # Atributos que todo LogRecord tem; o resto veio de `extra=` e entra no JSON.
-_CAMPOS_DO_LOGRECORD = frozenset(logging.makeLogRecord({}).__dict__) | {
+_LOGRECORD_FIELDS = frozenset(logging.makeLogRecord({}).__dict__) | {
     "message",
     "asctime",
     # O uvicorn manda a mesma mensagem outra vez, com códigos de cor do terminal.
@@ -54,7 +54,7 @@ _CAMPOS_DO_LOGRECORD = frozenset(logging.makeLogRecord({}).__dict__) | {
 }
 
 
-class FormatadorJson(logging.Formatter):
+class JsonFormatter(logging.Formatter):
     """Uma linha JSON por registro, com dados pessoais mascarados.
 
     `severity` e `message` são os nomes que o Cloud Logging reconhece quando o
@@ -62,104 +62,100 @@ class FormatadorJson(logging.Formatter):
     """
 
     def format(self, record: logging.LogRecord) -> str:
-        livre: dict[str, Any] = {"message": record.getMessage()}
-        livre.update(
-            {
-                chave: valor
-                for chave, valor in record.__dict__.items()
-                if chave not in _CAMPOS_DO_LOGRECORD
-            }
+        free_form: dict[str, Any] = {"message": record.getMessage()}
+        free_form.update(
+            {key: value for key, value in record.__dict__.items() if key not in _LOGRECORD_FIELDS}
         )
         if record.exc_info:
-            livre["exception"] = self.formatException(record.exc_info)
+            free_form["exception"] = self.formatException(record.exc_info)
 
         # Só o conteúdo livre passa pela máscara. Os ids técnicos ficam de fora:
         # um trace id em hexadecimal pode ter 11 dígitos seguidos e seria
         # confundido com CPF.
-        entrada: dict[str, Any] = {
+        entry: dict[str, Any] = {
             "timestamp": datetime.fromtimestamp(record.created, UTC).isoformat(
                 timespec="milliseconds"
             ),
             "severity": record.levelname,
             "logger": record.name,
-            "correlation_id": correlation_id_atual(),
+            "correlation_id": current_correlation_id(),
         }
-        contexto = trace.get_current_span().get_span_context()
-        if contexto.is_valid:
-            entrada["trace_id"] = format(contexto.trace_id, "032x")
-            entrada["span_id"] = format(contexto.span_id, "016x")
+        span_context = trace.get_current_span().get_span_context()
+        if span_context.is_valid:
+            entry["trace_id"] = format(span_context.trace_id, "032x")
+            entry["span_id"] = format(span_context.span_id, "016x")
             # Com estes campos, o Cloud Logging liga cada linha ao seu trace.
-            if projeto := os.environ.get("GOOGLE_CLOUD_PROJECT"):
-                entrada["logging.googleapis.com/trace"] = (
-                    f"projects/{projeto}/traces/{entrada['trace_id']}"
+            if project := os.environ.get("GOOGLE_CLOUD_PROJECT"):
+                entry["logging.googleapis.com/trace"] = (
+                    f"projects/{project}/traces/{entry['trace_id']}"
                 )
-                entrada["logging.googleapis.com/spanId"] = entrada["span_id"]
-                entrada["logging.googleapis.com/trace_sampled"] = contexto.trace_flags.sampled
-        entrada.update(mascarar(livre))
-        return json.dumps(entrada, ensure_ascii=False, default=str)
+                entry["logging.googleapis.com/spanId"] = entry["span_id"]
+                entry["logging.googleapis.com/trace_sampled"] = span_context.trace_flags.sampled
+        entry.update(mask(free_form))
+        return json.dumps(entry, ensure_ascii=False, default=str)
 
 
-def configurar_logs(nivel: str | None = None) -> None:
+def configure_logging(level: str | None = None) -> None:
     """Troca os handlers do logger raiz por um só, em JSON, na saída padrão."""
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(FormatadorJson())
-    raiz = logging.getLogger()
-    raiz.handlers[:] = [handler]
-    raiz.setLevel((nivel or os.environ.get("LOG_LEVEL", "INFO")).upper())
+    handler.setFormatter(JsonFormatter())
+    root = logging.getLogger()
+    root.handlers[:] = [handler]
+    root.setLevel((level or os.environ.get("LOG_LEVEL", "INFO")).upper())
 
 
 # --- métricas e tracer ------------------------------------------------------
 
 # Criados no import, antes de existir um provedor: a API do OpenTelemetry entrega
-# instrumentos "proxy", que passam a valer quando configurar_telemetria() roda.
-tracer = trace.get_tracer("atendimento")
-_meter = metrics.get_meter("atendimento")
+# instrumentos "proxy", que passam a valer quando configure_telemetry() roda.
+tracer = trace.get_tracer("support_agent")
+_meter = metrics.get_meter("support_agent")
 
-RETRIES_API = _meter.create_counter(
-    "atendimento.api.retries",
+API_RETRIES = _meter.create_counter(
+    "support_agent.api.retries",
     unit="{retry}",
-    description="Novas tentativas do cliente HTTP após falha transitória",
+    description="HTTP client retries after a transient failure",
 )
-ERROS_API = _meter.create_counter(
-    "atendimento.api.erros",
-    unit="{erro}",
-    description="Chamadas à API corporativa que terminaram em erro",
+API_ERRORS = _meter.create_counter(
+    "support_agent.api.errors",
+    unit="{error}",
+    description="Corporate API calls that ended in error",
 )
-DURACAO_API = _meter.create_histogram(
-    "atendimento.api.duracao",
+API_DURATION = _meter.create_histogram(
+    "support_agent.api.duration",
     unit="s",
-    description="Duração da chamada à API, somando tentativas e esperas",
+    description="Duration of the API call, including retries and waits",
 )
-CHAMADAS_TOOL = _meter.create_counter(
-    "atendimento.tool.chamadas",
-    unit="{chamada}",
-    description="Chamadas de tool por resultado de negócio (ok ou código de erro)",
+TOOL_CALLS = _meter.create_counter(
+    "support_agent.tool.calls",
+    unit="{call}",
+    description="Tool calls by business result (ok or error code)",
 )
 
-DESTINOS = ("nenhum", "console", "otlp", "gcp")
+DESTINATIONS = ("none", "console", "otlp", "gcp")
 
 
-def configurar_telemetria(destino: str | None = None) -> None:
-    """Liga a exportação de traces e métricas conforme OTEL_DESTINO.
+def configure_telemetry(destination: str | None = None) -> None:
+    """Liga a exportação de traces e métricas conforme OTEL_DESTINATION.
 
     Usa a função pública do ADK para definir os provedores globais; se a
     aplicação já tiver definido um, o ADK não sobrescreve.
     """
-    destino = (destino or os.environ.get("OTEL_DESTINO", "nenhum")).strip().lower()
-    if destino not in DESTINOS:
-        raise ValueError(f"OTEL_DESTINO deve ser um de {DESTINOS}, veio {destino!r}")
-    if destino == "nenhum":
+    destination = (destination or os.environ.get("OTEL_DESTINATION", "none")).strip().lower()
+    if destination not in DESTINATIONS:
+        raise ValueError(f"OTEL_DESTINATION must be one of {DESTINATIONS}, got {destination!r}")
+    if destination == "none":
         return
 
     from google.adk.telemetry.setup import maybe_set_otel_providers
 
-    if destino == "gcp":
-        maybe_set_otel_providers(*_ganchos_e_recurso_gcp())
+    if destination == "gcp":
+        maybe_set_otel_providers(*_gcp_hooks_and_resource())
     else:
-        maybe_set_otel_providers(_ganchos(destino))
+        maybe_set_otel_providers(_hooks(destination))
 
 
-def _ganchos_e_recurso_gcp() -> tuple[list[Any], Any]:
+def _gcp_hooks_and_resource() -> tuple[list[Any], Any]:
     """Exportadores para Cloud Trace e Cloud Monitoring, e o recurso que os identifica.
 
     Exige o extra "gcp" instalado e credenciais do Google Cloud (no Cloud Run, a
@@ -171,33 +167,33 @@ def _ganchos_e_recurso_gcp() -> tuple[list[Any], Any]:
     import google.auth
     from google.adk.telemetry.google_cloud import get_gcp_exporters, get_gcp_resource
 
-    credenciais, projeto = google.auth.default()
-    ganchos = get_gcp_exporters(
+    credentials, project = google.auth.default()
+    hooks = get_gcp_exporters(
         enable_cloud_tracing=True,
         enable_cloud_metrics=True,
-        google_auth=(credenciais, projeto),
+        google_auth=(credentials, project),
     )
-    recurso = get_gcp_resource(projeto)
+    resource = get_gcp_resource(project)
     # A região e a plataforma vêm de um detector que falha em silêncio; sem elas
     # as métricas são recusadas. Este log mostra o que foi detectado.
     logging.getLogger(__name__).info(
-        "telemetria no Google Cloud",
+        "telemetry on Google Cloud",
         extra={
-            "projeto": projeto,
-            "recurso": {
-                chave: str(valor)
-                for chave, valor in recurso.attributes.items()
-                if chave.startswith(("cloud.", "faas.")) and chave != "faas.instance"
+            "project": project,
+            "resource": {
+                key: str(value)
+                for key, value in resource.attributes.items()
+                if key.startswith(("cloud.", "faas.")) and key != "faas.instance"
             },
         },
     )
-    return [ganchos], recurso
+    return [hooks], resource
 
 
-def _ganchos(destino: str) -> list[Any]:
+def _hooks(destination: str) -> list[Any]:
     from google.adk.telemetry.setup import OTelHooks
 
-    if destino == "console":
+    if destination == "console":
         from opentelemetry.sdk.metrics.export import (
             ConsoleMetricExporter,
             PeriodicExportingMetricReader,
@@ -217,13 +213,13 @@ def _ganchos(destino: str) -> list[Any]:
             )
         ]
 
-    if destino == "otlp":
+    if destination == "otlp":
         # O próprio ADK monta os exportadores OTLP a partir destas variáveis.
         if not (
             os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
             or os.environ.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
         ):
-            raise ValueError("OTEL_DESTINO=otlp exige OTEL_EXPORTER_OTLP_ENDPOINT")
+            raise ValueError("OTEL_DESTINATION=otlp requires OTEL_EXPORTER_OTLP_ENDPOINT")
         return []
 
-    raise ValueError(f"destino sem exportador local: {destino!r}")
+    raise ValueError(f"destination without a local exporter: {destination!r}")

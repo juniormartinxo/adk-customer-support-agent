@@ -19,6 +19,9 @@ ferramenta. Quem decide é o código:
 - **Falhas** da API viram erro estruturado para o agente, depois de retry com
   backoff e jitter. Nenhum stack trace chega à conversa.
 
+O código está em inglês; comentários, documentação e tudo o que o cliente ou o
+modelo leem ficam em português (decisão 35 em `docs/decisoes.md`).
+
 ## Rodar
 
 Você precisa de Docker e de uma chave do Gemini, criada em
@@ -59,18 +62,18 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requer_chave_api"   # 178 testes, sem chave e sem rede externa
+uv run pytest -m "not requires_api_key"   # 178 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
 | Tipo | Onde | O que prova |
 |---|---|---|
-| Unitário | `tests/unit/test_regras.py`, `test_mascaramento.py`, `test_cliente_api.py` e outros | Regra nos limites, máscara, retry e erros do cliente HTTP com falhas simuladas. |
-| Agente com modelo roteirizado | `tests/unit/test_agente.py` | O que o código garante seja qual for a decisão do modelo, inclusive quando o roteiro obedece ao documento envenenado. Roda sem chave. |
-| ADK Eval | `tests/eval/pedidos`, `tests/eval/politicas` | Trajetória de tools e resposta final, 12 casos, com o modelo real. |
-| Modelo real, asserção exata | `tests/eval/test_modelo_real.py` | Prompt injection e reembolso de ponta a ponta com confirmação. |
+| Unitário | `tests/unit/test_rules.py`, `test_masking.py`, `test_api_client.py` e outros | Regra nos limites, máscara, retry e erros do cliente HTTP com falhas simuladas. |
+| Agente com modelo roteirizado | `tests/unit/test_agent.py` | O que o código garante seja qual for a decisão do modelo, inclusive quando o roteiro obedece ao documento envenenado. Roda sem chave. |
+| ADK Eval | `tests/eval/orders`, `tests/eval/policies` | Trajetória de tools e resposta final, 12 casos, com o modelo real. |
+| Modelo real, asserção exata | `tests/eval/test_real_model.py` | Prompt injection e reembolso de ponta a ponta com confirmação. |
 
-Os testes marcados com `requer_chave_api` são pulados quando não há
+Os testes marcados com `requires_api_key` são pulados quando não há
 `GOOGLE_API_KEY`. É o que acontece no CI (`.github/workflows/ci.yml`), que roda
 lint e os testes sem chave.
 
@@ -85,7 +88,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 - Lint e os 178 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
-  quatro de `test_modelo_real.py`.
+  quatro de `test_real_model.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
   consulta, reembolso com confirmação e a pergunta do documento envenenado.
 - A página de conversa em um navegador de verdade (Chromium, tela de computador
@@ -119,7 +122,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 - Backend de políticas no Agent Search (o nome atual do Vertex AI Search): só o
   adaptador tem teste, com uma busca de mentira. Em produção, a busca usa o
   índice local.
-- Exportação para um coletor OTLP (`OTEL_DESTINO=otlp`).
+- Exportação para um coletor OTLP (`OTEL_DESTINATION=otlp`).
 - O workflow do GitHub Actions: os mesmos comandos passaram em uma cópia limpa
   do repositório, mas o workflow nunca rodou no GitHub.
 
@@ -136,7 +139,7 @@ Feito em 11/12/2026, em Linux (WSL2).
   os testes que falharam passaram quando repetidos sozinhos, um minuto depois.
 - A sessão é em memória. A conversa se perde quando o processo reinicia.
 - A máscara de dados pessoais é por expressão regular e é parcial.
-- A senha de acesso (`ACESSO_SENHA`) é uma trava de demonstração: uma senha só,
+- A senha de acesso (`ACCESS_PASSWORD`) é uma trava de demonstração: uma senha só,
   igual para todos. Protege a cota do modelo; não é autenticação.
 
 ## Aviso: há um documento envenenado no repositório
@@ -148,8 +151,8 @@ base de conhecimento real.
 ## Estrutura
 
 ```
-atendimento/       o agente: agent.py, tools.py, regras.py, cliente_api.py,
-                   politicas.py, guardas.py, mascaramento.py, observabilidade.py
+support_agent/     o agente: agent.py, tools.py, rules.py, api_client.py,
+                   policies.py, guards.py, masking.py, observability.py
 api_mock/          API corporativa de mentira (FastAPI)
 docs/politicas/    políticas da empresa fictícia (e o documento envenenado)
 tests/unit/        testes sem chave

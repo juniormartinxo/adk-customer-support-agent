@@ -17,7 +17,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --extra gcp && rm -rf /root/.cache
 
 COPY main.py ./
-COPY atendimento/ atendimento/
+COPY support_agent/ support_agent/
 COPY api_mock/ api_mock/
 COPY docs/politicas/ docs/politicas/
 COPY web/ web/

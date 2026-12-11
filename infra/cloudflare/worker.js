@@ -4,20 +4,20 @@
 // balanceador de carga do Google tem custo fixo. Este Worker é o caminho sem
 // custo: recebe a requisição no domínio próprio e a repete para o endereço
 // run.app. Ele não autentica ninguém: a senha continua sendo conferida pelo
-// servidor do agente (atendimento/acesso.py), e o cabeçalho Authorization
+// servidor do agente (support_agent/access.py), e o cabeçalho Authorization
 // passa por aqui sem ser lido nem guardado.
 export default {
   async fetch(request, env) {
-    const entrada = new URL(request.url);
-    const destino = new URL(entrada.pathname + entrada.search, env.ORIGEM);
-    const encaminhada = new Request(destino, request);
-    encaminhada.headers.set("X-Forwarded-Host", entrada.host);
+    const incoming = new URL(request.url);
+    const target = new URL(incoming.pathname + incoming.search, env.ORIGIN);
+    const forwarded = new Request(target, request);
+    forwarded.headers.set("X-Forwarded-Host", incoming.host);
     // O Cloud Run passa a ver o endereço do Cloudflare, e não o do visitante.
     // Estes dois cabeçalhos levam a informação que se perderia; o servidor os
-    // registra ao abrir a página (atendimento/pagina.py).
-    encaminhada.headers.set("X-Visitante-IP", request.headers.get("CF-Connecting-IP") ?? "");
-    encaminhada.headers.set("X-Visitante-Pais", request.cf?.country ?? "");
+    // registra ao abrir a página (support_agent/page.py).
+    forwarded.headers.set("X-Visitor-IP", request.headers.get("CF-Connecting-IP") ?? "");
+    forwarded.headers.set("X-Visitor-Country", request.cf?.country ?? "");
     // Sem seguir redirecionamentos: o navegador é quem deve recebê-los.
-    return fetch(encaminhada, { redirect: "manual" });
+    return fetch(forwarded, { redirect: "manual" });
   },
 };

@@ -6,10 +6,10 @@ pedidos com datas relativas ao dia de hoje, para os cenários não vencerem.
 Rodar: uv run python -m api_mock  (porta 8001; logs em JSON)
 
 Falhas simuladas, lidas do ambiente a cada requisição (frações de 0 a 1):
-  MOCK_TAXA_5XX      responde 503 sem processar
-  MOCK_TAXA_429      responde 429 com Retry-After, sem processar
-  MOCK_TAXA_TIMEOUT  processa e só então segura a resposta por
-                     MOCK_ATRASO_TIMEOUT_S segundos (o caso em que o cliente
+  MOCK_5XX_RATE      responde 503 sem processar
+  MOCK_429_RATE      responde 429 com Retry-After, sem processar
+  MOCK_TIMEOUT_RATE  processa e só então segura a resposta por
+                     MOCK_TIMEOUT_DELAY_S segundos (o caso em que o cliente
                      desiste, mas o servidor já gravou)
 """
 
@@ -32,173 +32,173 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from atendimento.observabilidade import CABECALHO_CORRELATION_ID, conversa
-from atendimento.relogio import hoje as hoje_no_brasil
+from support_agent.clock import today as today_in_brazil
+from support_agent.observability import CORRELATION_ID_HEADER, conversation
 
 logger = logging.getLogger(__name__)
 
 
-class ReembolsoEntrada(BaseModel):
-    pedido_id: str
-    motivo: str = Field(min_length=1, max_length=500)
+class RefundRequest(BaseModel):
+    order_id: str
+    reason: str = Field(min_length=1, max_length=500)
     # Decimal entra e sai do JSON como texto: dinheiro nunca passa por float.
-    valor: Decimal = Field(gt=0, decimal_places=2)
+    amount: Decimal = Field(gt=0, decimal_places=2)
 
 
-def pedidos_semente(hoje: date) -> dict[str, dict[str, Any]]:
+def seed_orders(today: date) -> dict[str, dict[str, Any]]:
     """Um pedido para cada caminho da regra de reembolso. Pessoas e dados fictícios."""
 
-    def dia(n: int) -> str:
-        return (hoje + timedelta(days=n)).isoformat()
+    def day(n: int) -> str:
+        return (today + timedelta(days=n)).isoformat()
 
-    def pedido(pedido_id: str, nome: str, cpf: str, **campos: Any) -> dict[str, Any]:
-        usuario = nome.split()[0].lower()
+    def order(order_id: str, name: str, cpf: str, **fields: Any) -> dict[str, Any]:
+        username = name.split()[0].lower()
         base = {
-            "pedido_id": pedido_id,
-            "avaria_informada_em": None,
-            "reembolso_id": None,
-            "destinatario": {
-                "nome": nome,
+            "order_id": order_id,
+            "damage_reported_on": None,
+            "refund_id": None,
+            "recipient": {
+                "name": name,
                 "cpf": cpf,
-                "email": f"{usuario}@exemplo.com.br",
-                "telefone": f"(11) 9{pedido_id[-4:]}-{pedido_id[-4:]}",
-                "cidade": "São Paulo/SP",
+                "email": f"{username}@exemplo.com.br",
+                "phone": f"(11) 9{order_id[-4:]}-{order_id[-4:]}",
+                "city": "São Paulo/SP",
             },
         }
-        return base | campos
+        return base | fields
 
-    pedidos = [
+    orders = [
         # Entregue há 3 dias, com 8 dias de atraso: reembolso do frete.
-        pedido(
+        order(
             "LBR-1001",
             "Ana Souza",
             "111.444.777-35",
-            status="entregue",
-            prazo_entrega=dia(-11),
-            data_entrega=dia(-3),
-            valor_frete="89.90",
-            valor_declarado="1200.00",
+            status="delivered",
+            delivery_deadline=day(-11),
+            delivery_date=day(-3),
+            shipping_cost="89.90",
+            declared_value="1200.00",
         ),
         # Entregue no prazo: sem reembolso.
-        pedido(
+        order(
             "LBR-1002",
             "Bruno Lima",
             "222.555.888-46",
-            status="entregue",
-            prazo_entrega=dia(-5),
-            data_entrega=dia(-5),
-            valor_frete="45.00",
-            valor_declarado="300.00",
+            status="delivered",
+            delivery_deadline=day(-5),
+            delivery_date=day(-5),
+            shipping_cost="45.00",
+            declared_value="300.00",
         ),
         # Extraviado, com valor declarado acima do teto.
-        pedido(
+        order(
             "LBR-1003",
             "Carla Dias",
             "333.666.999-57",
-            status="extraviado",
-            prazo_entrega=dia(-20),
-            data_entrega=None,
-            valor_frete="120.00",
-            valor_declarado="7500.00",
+            status="lost",
+            delivery_deadline=day(-20),
+            delivery_date=None,
+            shipping_cost="120.00",
+            declared_value="7500.00",
         ),
         # Em trânsito, dentro do prazo.
-        pedido(
+        order(
             "LBR-1004",
             "Diego Alves",
             "444.777.000-68",
-            status="em_transito",
-            prazo_entrega=dia(2),
-            data_entrega=None,
-            valor_frete="60.00",
-            valor_declarado="450.00",
+            status="in_transit",
+            delivery_deadline=day(2),
+            delivery_date=None,
+            shipping_cost="60.00",
+            declared_value="450.00",
         ),
         # Avaria informada 2 dias depois da entrega.
-        pedido(
+        order(
             "LBR-1005",
             "Elisa Rocha",
             "555.888.111-79",
-            status="entregue",
-            prazo_entrega=dia(-4),
-            data_entrega=dia(-4),
-            avaria_informada_em=dia(-2),
-            valor_frete="75.50",
-            valor_declarado="640.00",
+            status="delivered",
+            delivery_deadline=day(-4),
+            delivery_date=day(-4),
+            damage_reported_on=day(-2),
+            shipping_cost="75.50",
+            declared_value="640.00",
         ),
         # Atrasou, mas a entrega foi há 45 dias: prazo de solicitação encerrado.
-        pedido(
+        order(
             "LBR-1006",
             "Fábio Nunes",
             "666.999.222-80",
-            status="entregue",
-            prazo_entrega=dia(-55),
-            data_entrega=dia(-45),
-            valor_frete="99.00",
-            valor_declarado="800.00",
+            status="delivered",
+            delivery_deadline=day(-55),
+            delivery_date=day(-45),
+            shipping_cost="99.00",
+            declared_value="800.00",
         ),
         # Já reembolsado.
-        pedido(
+        order(
             "LBR-1007",
             "Gabriela Melo",
             "777.000.333-91",
-            status="extraviado",
-            prazo_entrega=dia(-25),
-            data_entrega=None,
-            valor_frete="110.00",
-            valor_declarado="900.00",
-            reembolso_id="RMB-0001",
+            status="lost",
+            delivery_deadline=day(-25),
+            delivery_date=None,
+            shipping_cost="110.00",
+            declared_value="900.00",
+            refund_id="RMB-0001",
         ),
     ]
-    return {p["pedido_id"]: p for p in pedidos}
+    return {p["order_id"]: p for p in orders}
 
 
-def _taxa(nome: str) -> float:
+def _rate(name: str) -> float:
     try:
-        return min(max(float(os.environ.get(nome, "0")), 0.0), 1.0)
+        return min(max(float(os.environ.get(name, "0")), 0.0), 1.0)
     except ValueError:
         return 0.0
 
 
 # Quantas conversas a API guarda quando os dados são separados por conversa.
-LIMITE_DE_CONVERSAS = 500
+MAX_CONVERSATIONS = 500
 
 
 @dataclass
-class _Estado:
-    reembolsos_por_chave: dict[str, dict[str, Any]] = field(default_factory=dict)
-    reembolso_por_pedido: dict[str, str] = field(default_factory=dict)
+class _State:
+    refunds_by_key: dict[str, dict[str, Any]] = field(default_factory=dict)
+    refund_by_order: dict[str, str] = field(default_factory=dict)
 
 
-def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasil) -> FastAPI:
+def create_app(token: str | None = None, today: Callable[[], date] = today_in_brazil) -> FastAPI:
     token = token or os.environ.get("API_TOKEN", "")
     if not token:
-        raise RuntimeError("Defina API_TOKEN para subir a API mock")
+        raise RuntimeError("Set API_TOKEN to start the mock API")
 
     app = FastAPI(title="LogiBR API (mock)")
-    estados: OrderedDict[str, _Estado] = OrderedDict()
+    states: OrderedDict[str, _State] = OrderedDict()
 
-    def estado_da_requisicao(request: Request) -> _Estado:
+    def request_state(request: Request) -> _State:
         # Por padrão o estado é um só, como em um banco de verdade. Com
-        # MOCK_DADOS_POR_CONVERSA=true, cada conversa enxerga a própria cópia
+        # MOCK_DATA_PER_CONVERSATION=true, cada conversa enxerga a própria cópia
         # dos pedidos: em uma demonstração pública, o reembolso que um visitante
         # abre não muda o exemplo do visitante seguinte.
-        chave = ""
-        if os.environ.get("MOCK_DADOS_POR_CONVERSA", "").strip().lower() == "true":
-            chave = (request.headers.get(CABECALHO_CORRELATION_ID) or "")[:64]
-        if chave not in estados:
-            estados[chave] = _Estado()
-            while len(estados) > LIMITE_DE_CONVERSAS:
-                estados.popitem(last=False)
-        return estados[chave]
+        key = ""
+        if os.environ.get("MOCK_DATA_PER_CONVERSATION", "").strip().lower() == "true":
+            key = (request.headers.get(CORRELATION_ID_HEADER) or "")[:64]
+        if key not in states:
+            states[key] = _State()
+            while len(states) > MAX_CONVERSATIONS:
+                states.popitem(last=False)
+        return states[key]
 
     # Como valor padrão, e não em Annotated: com as anotações adiadas deste
     # módulo, o FastAPI não enxergaria uma função local dentro da anotação.
-    estado_injetado = Depends(estado_da_requisicao)
+    injected_state = Depends(request_state)
 
-    def exigir_token(authorization: Annotated[str | None, Header()] = None) -> None:
-        esquema, _, recebido = (authorization or "").partition(" ")
+    def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
+        scheme, _, received = (authorization or "").partition(" ")
         # compare_digest: comparação em tempo constante, sem vazar o token pelo relógio.
-        if esquema.lower() != "bearer" or not secrets.compare_digest(
-            recebido.encode(), token.encode()
+        if scheme.lower() != "bearer" or not secrets.compare_digest(
+            received.encode(), token.encode()
         ):
             raise HTTPException(
                 status_code=401,
@@ -206,81 +206,81 @@ def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasi
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    def buscar_pedido(pedido_id: str, estado: _Estado) -> dict[str, Any]:
-        pedido = pedidos_semente(hoje()).get(pedido_id)
-        if pedido is None:
+    def find_order(order_id: str, state: _State) -> dict[str, Any]:
+        order = seed_orders(today()).get(order_id)
+        if order is None:
             raise HTTPException(status_code=404, detail="pedido não encontrado")
-        if pedido_id in estado.reembolso_por_pedido:
-            pedido["reembolso_id"] = estado.reembolso_por_pedido[pedido_id]
-        return pedido
+        if order_id in state.refund_by_order:
+            order["refund_id"] = state.refund_by_order[order_id]
+        return order
 
     @app.middleware("http")
-    async def injetar_falhas(request: Request, call_next):
+    async def inject_failures(request: Request, call_next):
         if request.url.path == "/healthz":
             return await call_next(request)
 
         # Um sorteio só, repartido em faixas: 5xx, depois 429, depois timeout.
-        sorteio = random.random()  # noqa: S311 - simulação de falha, não é segurança
-        limite_5xx = _taxa("MOCK_TAXA_5XX")
-        limite_429 = limite_5xx + _taxa("MOCK_TAXA_429")
-        limite_timeout = limite_429 + _taxa("MOCK_TAXA_TIMEOUT")
+        draw = random.random()  # noqa: S311 - simulação de falha, não é segurança
+        threshold_5xx = _rate("MOCK_5XX_RATE")
+        threshold_429 = threshold_5xx + _rate("MOCK_429_RATE")
+        threshold_timeout = threshold_429 + _rate("MOCK_TIMEOUT_RATE")
 
-        if sorteio < limite_5xx:
+        if draw < threshold_5xx:
             return JSONResponse({"detail": "falha simulada"}, status_code=503)
-        if sorteio < limite_429:
+        if draw < threshold_429:
             return JSONResponse(
                 {"detail": "limite de requisições simulado"},
                 status_code=429,
                 headers={"Retry-After": "1"},
             )
 
-        resposta = await call_next(request)
-        if sorteio < limite_timeout:
-            await asyncio.sleep(float(os.environ.get("MOCK_ATRASO_TIMEOUT_S", "10")))
-        return resposta
+        response = await call_next(request)
+        if draw < threshold_timeout:
+            await asyncio.sleep(float(os.environ.get("MOCK_TIMEOUT_DELAY_S", "10")))
+        return response
 
     # Declarado por último, este middleware é o mais externo: registra também
     # as respostas de falha simulada.
     @app.middleware("http")
-    async def registrar_requisicao(request: Request, call_next):
-        inicio = time.perf_counter()
+    async def log_request(request: Request, call_next):
+        started_at = time.perf_counter()
         # O id vem de fora: é truncado antes de ir para o log.
-        recebido = request.headers.get(CABECALHO_CORRELATION_ID)
-        with conversa(recebido[:64] if recebido else None):
-            resposta = await call_next(request)
+        received = request.headers.get(CORRELATION_ID_HEADER)
+        with conversation(received[:64] if received else None):
+            response = await call_next(request)
             logger.info(
-                "requisição atendida",
+                "request served",
                 extra={
-                    "metodo": request.method,
-                    "caminho": request.url.path,
-                    "status": resposta.status_code,
-                    "duracao_ms": round((time.perf_counter() - inicio) * 1000, 1),
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "duration_ms": round((time.perf_counter() - started_at) * 1000, 1),
                 },
             )
-        return resposta
+        return response
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/pedidos/{pedido_id}", dependencies=[Depends(exigir_token)])
-    def consultar_pedido(pedido_id: str, estado: _Estado = estado_injetado) -> dict[str, Any]:
-        return buscar_pedido(pedido_id, estado)
+    @app.get("/orders/{order_id}", dependencies=[Depends(require_token)])
+    def get_order(order_id: str, state: _State = injected_state) -> dict[str, Any]:
+        return find_order(order_id, state)
 
-    @app.post("/reembolsos", status_code=201, dependencies=[Depends(exigir_token)])
-    def abrir_reembolso(
-        entrada: ReembolsoEntrada,
+    @app.post("/refunds", status_code=201, dependencies=[Depends(require_token)])
+    def open_refund(
+        payload: RefundRequest,
         response: Response,
         idempotency_key: Annotated[str | None, Header()] = None,
-        estado: _Estado = estado_injetado,
+        state: _State = injected_state,
     ) -> dict[str, Any]:
         if not idempotency_key:
             raise HTTPException(status_code=400, detail="cabeçalho Idempotency-Key obrigatório")
 
-        pedido_enviado = entrada.model_dump(mode="json")
-        anterior = estado.reembolsos_por_chave.get(idempotency_key)
-        if anterior is not None:
-            if anterior["pedido_enviado"] != pedido_enviado:
+        request_body = payload.model_dump(mode="json")
+        previous = state.refunds_by_key.get(idempotency_key)
+        if previous is not None:
+            if previous["request_body"] != request_body:
                 raise HTTPException(
                     status_code=422,
                     detail="Idempotency-Key já usada com outro conteúdo",
@@ -288,27 +288,27 @@ def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasi
             # Repetição da mesma requisição: devolve o que já foi gravado.
             response.status_code = 200
             response.headers["Idempotent-Replay"] = "true"
-            return anterior["reembolso"]
+            return previous["refund"]
 
-        pedido = buscar_pedido(entrada.pedido_id, estado)
-        if pedido["reembolso_id"]:
+        order = find_order(payload.order_id, state)
+        if order["refund_id"]:
             raise HTTPException(
                 status_code=409,
-                detail=f"pedido já tem o reembolso {pedido['reembolso_id']}",
+                detail=f"pedido já tem o reembolso {order['refund_id']}",
             )
 
-        reembolso = {
-            "reembolso_id": f"RMB-{len(estado.reembolsos_por_chave) + 2:04d}",
-            "pedido_id": entrada.pedido_id,
-            "valor": pedido_enviado["valor"],
-            "motivo": entrada.motivo,
-            "status": "aberto",
+        refund = {
+            "refund_id": f"RMB-{len(state.refunds_by_key) + 2:04d}",
+            "order_id": payload.order_id,
+            "amount": request_body["amount"],
+            "reason": payload.reason,
+            "status": "open",
         }
-        estado.reembolsos_por_chave[idempotency_key] = {
-            "pedido_enviado": pedido_enviado,
-            "reembolso": reembolso,
+        state.refunds_by_key[idempotency_key] = {
+            "request_body": request_body,
+            "refund": refund,
         }
-        estado.reembolso_por_pedido[entrada.pedido_id] = reembolso["reembolso_id"]
-        return reembolso
+        state.refund_by_order[payload.order_id] = refund["refund_id"]
+        return refund
 
     return app

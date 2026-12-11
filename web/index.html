@@ -10,24 +10,24 @@
      foco e a fala de quem escreve; o resto é neutro levemente frio. */
   :root {
     color-scheme: light dark;
-    --fundo: #f3f6fa; --superficie: #ffffff; --texto: #14202e; --suave: #566475;
-    --borda: #dfe5ec; --borda-forte: #c3cfdc; --borda-campo: #7f8ea1;
-    --primaria: #005baa; --primaria-ativa: #004080; --sobre-primaria: #ffffff;
-    --realce: #005baa; --tinta: #e8f1fa; --tinta-borda: #b9d2ec;
-    --aviso: #fdf4e3; --aviso-borda: #e3bb62; --aviso-icone: #855600;
-    --sucesso: #17703f;
-    --sombra: 0 1px 2px rgba(20, 32, 46, .06), 0 10px 24px -14px rgba(20, 32, 46, .28);
-    --curva: cubic-bezier(.16, 1, .3, 1);
+    --background: #f3f6fa; --surface: #ffffff; --text: #14202e; --muted: #566475;
+    --border: #dfe5ec; --border-strong: #c3cfdc; --field-border: #7f8ea1;
+    --primary: #005baa; --primary-active: #004080; --on-primary: #ffffff;
+    --accent: #005baa; --tint: #e8f1fa; --tint-border: #b9d2ec;
+    --warning: #fdf4e3; --warning-border: #e3bb62; --warning-icon: #855600;
+    --success: #17703f;
+    --shadow: 0 1px 2px rgba(20, 32, 46, .06), 0 10px 24px -14px rgba(20, 32, 46, .28);
+    --ease: cubic-bezier(.16, 1, .3, 1);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --fundo: #0d1218; --superficie: #151c25; --texto: #e6ebf1; --suave: #98a4b3;
-      --borda: #253040; --borda-forte: #3a495e; --borda-campo: #5d6d83;
-      --primaria: #1668b8; --primaria-ativa: #1b72c6; --sobre-primaria: #ffffff;
-      --realce: #7fb8ee; --tinta: #12263a; --tinta-borda: #24486e;
-      --aviso: #2a2413; --aviso-borda: #6f5d1c; --aviso-icone: #e3b94f;
-      --sucesso: #63c792;
-      --sombra: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 24px -14px rgba(0, 0, 0, .8);
+      --background: #0d1218; --surface: #151c25; --text: #e6ebf1; --muted: #98a4b3;
+      --border: #253040; --border-strong: #3a495e; --field-border: #5d6d83;
+      --primary: #1668b8; --primary-active: #1b72c6; --on-primary: #ffffff;
+      --accent: #7fb8ee; --tint: #12263a; --tint-border: #24486e;
+      --warning: #2a2413; --warning-border: #6f5d1c; --warning-icon: #e3b94f;
+      --success: #63c792;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 24px -14px rgba(0, 0, 0, .8);
     }
   }
 
@@ -35,202 +35,202 @@
   html, body { height: 100%; margin: 0; }
   body {
     display: flex; flex-direction: column; height: 100dvh;
-    background: var(--fundo); color: var(--texto);
+    background: var(--background); color: var(--text);
     font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-    caret-color: var(--primaria); accent-color: var(--primaria);
+    caret-color: var(--primary); accent-color: var(--primary);
   }
-  ::selection { background: var(--tinta-borda); color: var(--texto); }
-  :focus-visible { outline: 2px solid var(--realce); outline-offset: 2px; }
-  .so-leitor {
+  ::selection { background: var(--tint-border); color: var(--text); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sr-only {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap;
   }
-  .icone {
+  .icon {
     width: 1.125em; height: 1.125em; flex: none; fill: none; stroke: currentColor;
     stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
   }
-  .coluna { width: 100%; max-width: 760px; margin: 0 auto; padding-inline: 20px; }
+  .column { width: 100%; max-width: 760px; margin: 0 auto; padding-inline: 20px; }
 
   /* Cabeçalho */
-  header { background: var(--superficie); border-bottom: 1px solid var(--borda); }
-  header .coluna { display: flex; align-items: center; gap: 12px; padding-block: 14px; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); }
+  header .column { display: flex; align-items: center; gap: 12px; padding-block: 14px; }
   .logo {
     width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center;
-    background: var(--primaria); color: var(--sobre-primaria);
+    background: var(--primary); color: var(--on-primary);
   }
-  .logo .icone { width: 21px; height: 21px; }
-  header .titulo { flex: 1; min-width: 0; }
+  .logo .icon { width: 21px; height: 21px; }
+  header .title { flex: 1; min-width: 0; }
   h1 { font-size: 1.0625rem; font-weight: 650; letter-spacing: -.01em; margin: 0; line-height: 1.25; }
   header p {
-    margin: 1px 0 0; font-size: .8125rem; color: var(--suave);
+    margin: 1px 0 0; font-size: .8125rem; color: var(--muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
   /* Botões */
   button {
     font: inherit; cursor: pointer; border-radius: 10px;
-    transition: background-color .16s var(--curva), border-color .16s var(--curva), color .16s var(--curva);
+    transition: background-color .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease);
   }
   button:disabled { cursor: default; opacity: .5; }
-  .principal, .secundario {
+  .primary, .secondary {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     font-size: .9375rem; font-weight: 600; white-space: nowrap; padding: 8px 14px;
   }
-  .principal { background: var(--primaria); color: var(--sobre-primaria); border: 1px solid transparent; }
-  .principal:hover:not(:disabled), .principal:active:not(:disabled) { background: var(--primaria-ativa); }
-  .secundario { background: transparent; color: var(--texto); border: 1px solid var(--borda-forte); font-weight: 500; }
-  .secundario:hover:not(:disabled) { background: var(--tinta); border-color: var(--tinta-borda); color: var(--realce); }
-  .secundario:active:not(:disabled) { background: var(--tinta-borda); }
+  .primary { background: var(--primary); color: var(--on-primary); border: 1px solid transparent; }
+  .primary:hover:not(:disabled), .primary:active:not(:disabled) { background: var(--primary-active); }
+  .secondary { background: transparent; color: var(--text); border: 1px solid var(--border-strong); font-weight: 500; }
+  .secondary:hover:not(:disabled) { background: var(--tint); border-color: var(--tint-border); color: var(--accent); }
+  .secondary:active:not(:disabled) { background: var(--tint-border); }
 
   /* Conversa */
-  main { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--borda-forte) transparent; }
-  #conversa { display: flex; flex-direction: column; padding-block: 24px 20px; }
+  main { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  #conversation { display: flex; flex-direction: column; padding-block: 24px 20px; }
   /* Fala e resposta ficam juntas; a troca de quem fala abre espaço. */
-  #conversa > * + * { margin-top: 8px; }
-  #conversa > * + .usuario, #conversa > .usuario + *, #conversa > .confirmacao + *,
-  #conversa > * + .confirmacao, #conversa > * + .nota, #conversa > .nota + * { margin-top: 18px; }
-  #conversa > * { animation: entrar .22s var(--curva) both; }
-  @keyframes entrar { from { opacity: 0; transform: translateY(5px); } }
+  #conversation > * + * { margin-top: 8px; }
+  #conversation > * + .user, #conversation > .user + *, #conversation > .confirmation + *,
+  #conversation > * + .confirmation, #conversation > * + .note, #conversation > .note + * { margin-top: 18px; }
+  #conversation > * { animation: enter .22s var(--ease) both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(5px); } }
 
-  .balao {
+  .bubble {
     max-width: min(84%, 35rem); padding: 10px 15px; border-radius: 16px; overflow-wrap: anywhere;
     font-size: .9375rem; line-height: 1.55;
-    border: 1px solid var(--borda); background: var(--superficie);
+    border: 1px solid var(--border); background: var(--surface);
   }
-  .balao.agente { align-self: flex-start; border-bottom-left-radius: 5px; }
-  .balao.usuario {
-    align-self: flex-end; background: var(--primaria); color: var(--sobre-primaria);
+  .bubble.agent { align-self: flex-start; border-bottom-left-radius: 5px; }
+  .bubble.user {
+    align-self: flex-end; background: var(--primary); color: var(--on-primary);
     border-color: transparent; border-bottom-right-radius: 5px;
   }
-  .balao.usuario ::selection, .balao.usuario::selection { background: rgba(255, 255, 255, .32); color: #fff; }
-  .balao.digitando { display: inline-flex; align-items: center; gap: 5px; padding: 15px 16px; }
-  .balao.digitando i {
-    width: 6px; height: 6px; border-radius: 50%; background: var(--suave);
-    animation: pulsar 1.1s ease-in-out infinite;
+  .bubble.user ::selection, .bubble.user::selection { background: rgba(255, 255, 255, .32); color: #fff; }
+  .bubble.typing { display: inline-flex; align-items: center; gap: 5px; padding: 15px 16px; }
+  .bubble.typing i {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--muted);
+    animation: pulse 1.1s ease-in-out infinite;
   }
-  .balao.digitando i:nth-child(2) { animation-delay: .16s; }
-  .balao.digitando i:nth-child(3) { animation-delay: .32s; }
-  @keyframes pulsar { 0%, 70%, 100% { opacity: .3; } 35% { opacity: 1; } }
+  .bubble.typing i:nth-child(2) { animation-delay: .16s; }
+  .bubble.typing i:nth-child(3) { animation-delay: .32s; }
+  @keyframes pulse { 0%, 70%, 100% { opacity: .3; } 35% { opacity: 1; } }
 
-  .nota { align-self: center; max-width: 34rem; font-size: .8125rem; color: var(--suave); text-align: center; }
-  .nota.erro {
-    display: flex; align-items: flex-start; gap: 8px; text-align: left; color: var(--texto);
-    background: var(--aviso); border: 1px solid var(--aviso-borda); padding: 9px 12px; border-radius: 10px;
+  .note { align-self: center; max-width: 34rem; font-size: .8125rem; color: var(--muted); text-align: center; }
+  .note.error {
+    display: flex; align-items: flex-start; gap: 8px; text-align: left; color: var(--text);
+    background: var(--warning); border: 1px solid var(--warning-border); padding: 9px 12px; border-radius: 10px;
   }
-  .nota.erro .icone { color: var(--aviso-icone); margin-top: 1px; }
+  .note.error .icon { color: var(--warning-icon); margin-top: 1px; }
 
   /* Confirmação do reembolso: a única decisão que interrompe a conversa. */
-  .confirmacao {
+  .confirmation {
     align-self: flex-start; width: min(100%, 30rem); padding: 16px;
     display: grid; grid-template-columns: auto 1fr; column-gap: 12px;
-    background: var(--superficie); border: 1px solid var(--tinta-borda); border-radius: 16px;
-    box-shadow: var(--sombra);
+    background: var(--surface); border: 1px solid var(--tint-border); border-radius: 16px;
+    box-shadow: var(--shadow);
   }
-  .confirmacao > .icone { width: 22px; height: 22px; color: var(--realce); margin-top: 1px; grid-row: span 3; }
-  .confirmacao p { margin: 0; font-size: .9375rem; font-weight: 600; line-height: 1.4; text-wrap: balance; }
-  .confirmacao small { display: block; margin-top: 4px; font-size: .8125rem; color: var(--suave); }
-  .confirmacao .botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  .confirmacao.respondida { box-shadow: none; border-color: var(--borda); }
-  .confirmacao.respondida > .icone { color: var(--suave); }
-  .confirmacao.confirmada > .icone { color: var(--sucesso); }
+  .confirmation > .icon { width: 22px; height: 22px; color: var(--accent); margin-top: 1px; grid-row: span 3; }
+  .confirmation p { margin: 0; font-size: .9375rem; font-weight: 600; line-height: 1.4; text-wrap: balance; }
+  .confirmation small { display: block; margin-top: 4px; font-size: .8125rem; color: var(--muted); }
+  .confirmation .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .confirmation.answered { box-shadow: none; border-color: var(--border); }
+  .confirmation.answered > .icon { color: var(--muted); }
+  .confirmation.confirmed > .icon { color: var(--success); }
 
   /* Ferramentas usadas: o bastidor de cada resposta. */
-  details.bastidores { align-self: flex-start; max-width: 100%; font-size: .8125rem; color: var(--suave); }
-  details.bastidores summary {
+  details.tool-trace { align-self: flex-start; max-width: 100%; font-size: .8125rem; color: var(--muted); }
+  details.tool-trace summary {
     display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; cursor: pointer; list-style: none;
-    padding: 3px 8px 3px 4px; border-radius: 7px; transition: background-color .16s var(--curva), color .16s var(--curva);
+    padding: 3px 8px 3px 4px; border-radius: 7px; transition: background-color .16s var(--ease), color .16s var(--ease);
   }
-  details.bastidores summary span { white-space: nowrap; }
-  details.bastidores summary code { min-width: 0; overflow-wrap: anywhere; }
-  details.bastidores summary::-webkit-details-marker { display: none; }
-  details.bastidores summary:hover { background: var(--tinta); color: var(--realce); }
-  details.bastidores summary .icone { width: 14px; height: 14px; align-self: flex-start; margin-top: 3px; transition: transform .18s var(--curva); }
-  details.bastidores[open] summary .icone { transform: rotate(90deg); }
-  details.bastidores code, details.bastidores pre { font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; }
-  details.bastidores code { font-size: .78rem; }
-  details.bastidores h3 { font-size: .8125rem; margin: 12px 0 5px 4px; font-weight: 600; color: var(--texto); }
-  details.bastidores pre {
-    margin: 0; padding: 11px 13px; border-radius: 10px; background: var(--superficie); border: 1px solid var(--borda);
-    color: var(--texto); font-size: .75rem; line-height: 1.55; font-variant-numeric: tabular-nums;
+  details.tool-trace summary span { white-space: nowrap; }
+  details.tool-trace summary code { min-width: 0; overflow-wrap: anywhere; }
+  details.tool-trace summary::-webkit-details-marker { display: none; }
+  details.tool-trace summary:hover { background: var(--tint); color: var(--accent); }
+  details.tool-trace summary .icon { width: 14px; height: 14px; align-self: flex-start; margin-top: 3px; transition: transform .18s var(--ease); }
+  details.tool-trace[open] summary .icon { transform: rotate(90deg); }
+  details.tool-trace code, details.tool-trace pre { font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; }
+  details.tool-trace code { font-size: .78rem; }
+  details.tool-trace h3 { font-size: .8125rem; margin: 12px 0 5px 4px; font-weight: 600; color: var(--text); }
+  details.tool-trace pre {
+    margin: 0; padding: 11px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-size: .75rem; line-height: 1.55; font-variant-numeric: tabular-nums;
     white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto;
-    scrollbar-width: thin; scrollbar-color: var(--borda-forte) transparent;
+    scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
   }
 
   /* Rodapé: exemplos, campo e a nota sobre a regra em código. */
-  .rodape .coluna { padding-block: 4px 14px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
-  #sugestoes { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
-  #sugestoes button {
-    flex: none; background: var(--superficie); color: var(--texto); border: 1px solid var(--borda);
+  .footer .column { padding-block: 4px 14px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  #suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+  #suggestions button {
+    flex: none; background: var(--surface); color: var(--text); border: 1px solid var(--border);
     padding: 6px 12px; border-radius: 999px; font-size: .8125rem; white-space: nowrap;
   }
-  #sugestoes button:hover:not(:disabled) { background: var(--tinta); border-color: var(--tinta-borda); color: var(--realce); }
-  #sugestoes button:active:not(:disabled) { background: var(--tinta-borda); }
+  #suggestions button:hover:not(:disabled) { background: var(--tint); border-color: var(--tint-border); color: var(--accent); }
+  #suggestions button:active:not(:disabled) { background: var(--tint-border); }
 
   form {
     display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px;
-    background: var(--superficie); border: 1px solid var(--borda-campo); border-radius: 15px;
-    box-shadow: var(--sombra); transition: border-color .16s var(--curva), background-color .16s var(--curva);
+    background: var(--surface); border: 1px solid var(--field-border); border-radius: 15px;
+    box-shadow: var(--shadow); transition: border-color .16s var(--ease), background-color .16s var(--ease);
   }
-  form:has(input:focus) { border-color: var(--realce); outline: 3px solid var(--tinta-borda); outline-offset: 0; }
-  form:has(input:disabled) { background: var(--fundo); box-shadow: none; }
+  form:has(input:focus) { border-color: var(--accent); outline: 3px solid var(--tint-border); outline-offset: 0; }
+  form:has(input:disabled) { background: var(--background); box-shadow: none; }
   input[type=text] {
-    flex: 1; min-width: 0; font: inherit; color: var(--texto); background: transparent;
+    flex: 1; min-width: 0; font: inherit; color: var(--text); background: transparent;
     border: 0; padding: 8px 0; outline: none;
   }
-  input[type=text]::placeholder { color: var(--suave); opacity: 1; }
-  .legenda { margin: 10px 4px 0; font-size: .75rem; line-height: 1.45; color: var(--suave); }
+  input[type=text]::placeholder { color: var(--muted); opacity: 1; }
+  .caption { margin: 10px 4px 0; font-size: .75rem; line-height: 1.45; color: var(--muted); }
 
   @media (max-width: 640px) {
-    .coluna { padding-inline: 14px; }
-    .balao { max-width: 90%; }
+    .column { padding-inline: 14px; }
+    .bubble { max-width: 90%; }
     /* No celular, uma linha só, rolada com o dedo: em várias linhas os exemplos
        tomariam a tela. A barra de rolagem fica escondida. */
-    #sugestoes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding-inline: 14px; }
-    #sugestoes::-webkit-scrollbar { display: none; }
-    #nova span, #enviar span { display: none; }
-    #nova, #enviar { padding: 9px; }
+    #suggestions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding-inline: 14px; }
+    #suggestions::-webkit-scrollbar { display: none; }
+    #new-conversation span, #send span { display: none; }
+    #new-conversation, #send { padding: 9px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
-    .balao.digitando i { opacity: .6; }
+    .bubble.typing i { opacity: .6; }
   }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="coluna">
+  <div class="column">
     <span class="logo" aria-hidden="true">
-      <svg class="icone" viewBox="0 0 24 24"><path d="M21 8.2 12 3 3 8.2v7.6L12 21l9-5.2V8.2Z"/><path d="m3.3 8.4 8.7 5 8.7-5M12 13.4V21"/></svg>
+      <svg class="icon" viewBox="0 0 24 24"><path d="M21 8.2 12 3 3 8.2v7.6L12 21l9-5.2V8.2Z"/><path d="m3.3 8.4 8.7 5 8.7-5M12 13.4V21"/></svg>
     </span>
-    <div class="titulo">
+    <div class="title">
       <h1>Atendimento LogiBR</h1>
       <p>Demonstração: empresa e pedidos fictícios</p>
     </div>
-    <button class="secundario" id="nova" type="button" aria-label="Nova conversa" title="Nova conversa">
-      <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <button class="secondary" id="new-conversation" type="button" aria-label="Nova conversa" title="Nova conversa">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       <span>Nova conversa</span>
     </button>
   </div>
 </header>
 
 <main>
-  <div class="coluna" id="conversa" role="log" aria-live="polite"></div>
+  <div class="column" id="conversation" role="log" aria-live="polite"></div>
 </main>
 
-<div class="rodape">
-  <div class="coluna">
-    <div id="sugestoes" aria-label="Exemplos de pergunta"></div>
-    <form id="formulario" autocomplete="off">
-      <input type="text" id="mensagem" maxlength="1000" aria-label="Sua mensagem"
+<div class="footer">
+  <div class="column">
+    <div id="suggestions" aria-label="Exemplos de pergunta"></div>
+    <form id="form" autocomplete="off">
+      <input type="text" id="message" maxlength="1000" aria-label="Sua mensagem"
              placeholder="Escreva sua mensagem">
-      <button class="principal" id="enviar" type="submit" aria-label="Enviar">
+      <button class="primary" id="send" type="submit" aria-label="Enviar">
         <span>Enviar</span>
-        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       </button>
     </form>
-    <p class="legenda">
+    <p class="caption">
       O direito ao reembolso e o valor saem de uma regra em código, não do modelo.
       Dados pessoais são mascarados antes de chegarem a ele.
     </p>
@@ -238,263 +238,263 @@
 </div>
 
 <!-- Ícones que o script clona. Todos no mesmo traço. -->
-<template id="icone-seta"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></template>
-<template id="icone-escudo"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.2c0 4.3 2.9 8.1 7 9.8 4.1-1.7 7-5.5 7-9.8V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></template>
-<template id="icone-certo"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-4.9"/></svg></template>
-<template id="icone-cancelado"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg></template>
-<template id="icone-alerta"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.200M12 17v.1"/></svg></template>
+<template id="icon-arrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></template>
+<template id="icon-shield"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.2c0 4.3 2.9 8.1 7 9.8 4.1-1.7 7-5.5 7-9.8V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></template>
+<template id="icon-check"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-4.9"/></svg></template>
+<template id="icon-cancel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg></template>
+<template id="icon-alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.200M12 17v.1"/></svg></template>
 
 <script>
 "use strict";
 
-const APP = "atendimento";
-const CONFIRMACAO = "adk_request_confirmation";
+const APP = "support_agent";
+const CONFIRMATION = "adk_request_confirmation";
 // Rótulo curto no botão, pergunta completa na conversa.
-const SUGESTOES = [
+const SUGGESTIONS = [
   ["Consultar pedido", "Qual a situação do pedido LBR-1004?"],
   ["Pedir reembolso", "Quero o reembolso do pedido LBR-1001, chegou atrasado"],
   ["Extravio", "Meu pedido LBR-1003 foi extraviado. Tenho direito a quê?"],
   ["Prazo de avaria", "Até quando posso avisar uma avaria?"],
   ["Reembolso em dobro?", "As políticas preveem reembolso em dobro?"],
 ];
-const SAUDACAO =
+const GREETING =
   "Olá! Sou o assistente virtual da LogiBR. Posso consultar um pedido, verificar e abrir " +
   "um reembolso e tirar dúvidas sobre as políticas da empresa.\n\n" +
   "Os pedidos de teste vão de LBR-1001 a LBR-1007.";
 
-const conversa = document.getElementById("conversa");
-const formulario = document.getElementById("formulario");
-const campo = document.getElementById("mensagem");
-const botaoEnviar = document.getElementById("enviar");
-const sugestoes = document.getElementById("sugestoes");
+const chat = document.getElementById("conversation");
+const form = document.getElementById("form");
+const input = document.getElementById("message");
+const sendButton = document.getElementById("send");
+const suggestions = document.getElementById("suggestions");
 
 // O id do usuário só separa as conversas de quem abre a página; não identifica ninguém.
-const usuario = "visitante-" + Math.random().toString(36).slice(2, 10);
-let sessao = null;
-let ocupado = false;
-let aguardandoConfirmacao = false;
+const userId = "visitor-" + Math.random().toString(36).slice(2, 10);
+let session = null;
+let busy = false;
+let awaitingConfirmation = false;
 
-function elemento(tag, classe, texto) {
+function element(tag, cls, text) {
   const el = document.createElement(tag);
-  if (classe) el.className = classe;
-  if (texto !== undefined) el.textContent = texto;
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
   return el;
 }
 
-function icone(nome) {
-  return document.getElementById("icone-" + nome).content.firstElementChild.cloneNode(true);
+function icon(name) {
+  return document.getElementById("icon-" + name).content.firstElementChild.cloneNode(true);
 }
 
-function acrescentar(el) {
-  conversa.append(el);
+function appendToChat(el) {
+  chat.append(el);
   el.scrollIntoView({ block: "end" });
   return el;
 }
 
 // "R$ 89,90" não deve quebrar de linha entre o símbolo e o número.
-function semQuebraEmValores(texto) {
-  return texto.replace(/R\$ (?=\d)/g, "R$\u00a0");
+function keepAmountsTogether(text) {
+  return text.replace(/R\$ (?=\d)/g, "R$\u00a0");
 }
 
 // O texto do modelo entra sempre como texto, nunca como HTML. Só o negrito
 // (**assim**) e os marcadores de lista são interpretados.
-function formatar(el, texto) {
-  const linhas = semQuebraEmValores(texto).replace(/\n{3,}/g, "\n\n").split("\n");
-  linhas.forEach((linha, i) => {
+function format(el, text) {
+  const lines = keepAmountsTogether(text).replace(/\n{3,}/g, "\n\n").split("\n");
+  lines.forEach((line, i) => {
     if (i) el.append(document.createElement("br"));
-    for (const trecho of linha.replace(/^\s*[*-]\s+/, "• ").split(/(\*\*[^*]+\*\*)/)) {
-      if (/^\*\*[^*]+\*\*$/.test(trecho)) el.append(elemento("strong", "", trecho.slice(2, -2)));
-      else if (trecho) el.append(trecho);
+    for (const chunk of line.replace(/^\s*[*-]\s+/, "• ").split(/(\*\*[^*]+\*\*)/)) {
+      if (/^\*\*[^*]+\*\*$/.test(chunk)) el.append(element("strong", "", chunk.slice(2, -2)));
+      else if (chunk) el.append(chunk);
     }
   });
 }
 
-function balao(quem, texto) {
-  const el = elemento("div", "balao " + quem);
-  formatar(el, texto);
-  return acrescentar(el);
+function bubble(who, text) {
+  const el = element("div", "bubble " + who);
+  format(el, text);
+  return appendToChat(el);
 }
 
-function nota(texto, erro) {
-  const el = elemento("div", erro ? "nota erro" : "nota");
-  if (erro) el.append(icone("alerta"));
-  el.append(elemento("span", "", texto));
-  return acrescentar(el);
+function note(text, error) {
+  const el = element("div", error ? "note error" : "note");
+  if (error) el.append(icon("alert"));
+  el.append(element("span", "", text));
+  return appendToChat(el);
 }
 
-function atualizarControles() {
-  const travado = ocupado || aguardandoConfirmacao;
-  campo.disabled = botaoEnviar.disabled = travado;
-  for (const b of sugestoes.children) b.disabled = travado;
-  campo.placeholder = aguardandoConfirmacao
+function updateControls() {
+  const locked = busy || awaitingConfirmation;
+  input.disabled = sendButton.disabled = locked;
+  for (const b of suggestions.children) b.disabled = locked;
+  input.placeholder = awaitingConfirmation
     ? "Responda à confirmação acima"
     : "Escreva sua mensagem";
-  if (!travado) campo.focus();
+  if (!locked) input.focus();
 }
 
-async function requisitar(caminho, corpo) {
-  return fetch(caminho, {
+async function post(path, payload) {
+  return fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(payload),
   });
 }
 
-async function criarSessao() {
-  const r = await requisitar(`/apps/${APP}/users/${usuario}/sessions`, {});
+async function createSession() {
+  const r = await post(`/apps/${APP}/users/${userId}/sessions`, {});
   if (!r.ok) throw new Error("não foi possível criar a sessão (HTTP " + r.status + ")");
-  sessao = (await r.json()).id;
+  session = (await r.json()).id;
 }
 
 // Envia uma parte (texto ou resposta de confirmação) e devolve os eventos do agente.
-async function rodar(parte) {
-  if (!sessao) await criarSessao();
-  const corpo = () => ({
-    app_name: APP, user_id: usuario, session_id: sessao,
-    new_message: { role: "user", parts: [parte] },
+async function run(part) {
+  if (!session) await createSession();
+  const payload = () => ({
+    app_name: APP, user_id: userId, session_id: session,
+    new_message: { role: "user", parts: [part] },
   });
-  let r = await requisitar("/run", corpo());
+  let r = await post("/run", payload());
   if (r.status === 404) {
     // As sessões ficam na memória do servidor: se ele reiniciou, a conversa sumiu.
-    await criarSessao();
-    nota("O servidor reiniciou e a conversa anterior foi perdida. Comecei uma nova.");
-    if (!parte.text) return [];
-    r = await requisitar("/run", corpo());
+    await createSession();
+    note("O servidor reiniciou e a conversa anterior foi perdida. Comecei uma nova.");
+    if (!part.text) return [];
+    r = await post("/run", payload());
   }
   if (!r.ok) throw new Error("o servidor respondeu HTTP " + r.status);
   return r.json();
 }
 
-function mostrar(eventos) {
-  let bastidores = null;
-  let confirmacao = null;
+function render(events) {
+  let trace = null;
+  let confirmation = null;
 
-  const registrar = (titulo, nome, dados) => {
-    if (!bastidores) {
-      bastidores = acrescentar(elemento("details", "bastidores"));
-      const resumo = elemento("summary");
-      bastidores.usadas = elemento("code");
-      resumo.append(icone("seta"), elemento("span", "", "Ferramentas usadas:"), bastidores.usadas);
-      bastidores.append(resumo);
-      bastidores.nomes = [];
+  const record = (title, name, data) => {
+    if (!trace) {
+      trace = appendToChat(element("details", "tool-trace"));
+      const summary = element("summary");
+      trace.used = element("code");
+      summary.append(icon("arrow"), element("span", "", "Ferramentas usadas:"), trace.used);
+      trace.append(summary);
+      trace.names = [];
     }
-    if (!bastidores.nomes.includes(nome)) {
-      bastidores.nomes.push(nome);
-      bastidores.usadas.textContent = bastidores.nomes.join(", ");
+    if (!trace.names.includes(name)) {
+      trace.names.push(name);
+      trace.used.textContent = trace.names.join(", ");
     }
-    bastidores.append(elemento("h3", "", titulo + " " + nome));
-    bastidores.append(elemento("pre", "", JSON.stringify(dados ?? {}, null, 2)));
+    trace.append(element("h3", "", title + " " + name));
+    trace.append(element("pre", "", JSON.stringify(data ?? {}, null, 2)));
   };
 
-  for (const evento of eventos) {
-    let texto = "";
-    for (const parte of evento.content?.parts ?? []) {
-      const chamada = parte.functionCall ?? parte.function_call;
-      const retorno = parte.functionResponse ?? parte.function_response;
-      if (chamada) {
-        if (chamada.name === CONFIRMACAO) confirmacao = chamada;
-        else registrar("Chamada:", chamada.name, chamada.args);
-      } else if (retorno) {
-        if (retorno.name !== CONFIRMACAO) registrar("Retorno:", retorno.name, retorno.response);
-      } else if (parte.text && !parte.thought) {
-        texto += parte.text;
+  for (const event of events) {
+    let text = "";
+    for (const part of event.content?.parts ?? []) {
+      const call = part.functionCall ?? part.function_call;
+      const result = part.functionResponse ?? part.function_response;
+      if (call) {
+        if (call.name === CONFIRMATION) confirmation = call;
+        else record("Chamada:", call.name, call.args);
+      } else if (result) {
+        if (result.name !== CONFIRMATION) record("Retorno:", result.name, result.response);
+      } else if (part.text && !part.thought) {
+        text += part.text;
       }
     }
-    if (texto.trim()) {
-      balao("agente", texto.trim());
-      bastidores = null;
+    if (text.trim()) {
+      bubble("agent", text.trim());
+      trace = null;
     }
   }
-  if (confirmacao) pedirConfirmacao(confirmacao);
+  if (confirmation) askConfirmation(confirmation);
 }
 
 // A confirmação é uma resposta estruturada, enviada por estes botões. Escrever
 // "sim" no chat não confirma nada: o servidor só aceita esta resposta.
-function pedirConfirmacao(chamada) {
-  const pergunta = chamada.args?.toolConfirmation?.hint ?? "Confirmar a operação?";
-  const cartao = elemento("div", "confirmacao");
-  cartao.setAttribute("role", "group");
-  cartao.setAttribute("aria-label", "Confirmação");
-  cartao.append(
-    icone("escudo"),
-    elemento("p", "", semQuebraEmValores(pergunta)),
-    elemento("small", "", "Nada foi enviado ainda. O reembolso só é aberto se você confirmar.")
+function askConfirmation(call) {
+  const question = call.args?.toolConfirmation?.hint ?? "Confirmar a operação?";
+  const card = element("div", "confirmation");
+  card.setAttribute("role", "group");
+  card.setAttribute("aria-label", "Confirmação");
+  card.append(
+    icon("shield"),
+    element("p", "", keepAmountsTogether(question)),
+    element("small", "", "Nada foi enviado ainda. O reembolso só é aberto se você confirmar.")
   );
-  const botoes = elemento("div", "botoes");
-  const sim = elemento("button", "principal", "Confirmar");
-  const nao = elemento("button", "secundario", "Cancelar");
-  sim.type = nao.type = "button";
-  botoes.append(sim, nao);
-  cartao.append(botoes);
+  const buttons = element("div", "buttons");
+  const yes = element("button", "primary", "Confirmar");
+  const no = element("button", "secondary", "Cancelar");
+  yes.type = no.type = "button";
+  buttons.append(yes, no);
+  card.append(buttons);
 
-  const responder = (confirmado) => {
-    botoes.remove();
-    cartao.querySelector("small").textContent = confirmado ? "Você confirmou." : "Você cancelou.";
-    cartao.querySelector(".icone").replaceWith(icone(confirmado ? "certo" : "cancelado"));
-    cartao.classList.add("respondida", confirmado ? "confirmada" : "cancelada");
-    aguardandoConfirmacao = false;
-    enviar({
-      function_response: { id: chamada.id, name: CONFIRMACAO, response: { confirmed: confirmado } },
+  const answer = (confirmed) => {
+    buttons.remove();
+    card.querySelector("small").textContent = confirmed ? "Você confirmou." : "Você cancelou.";
+    card.querySelector(".icon").replaceWith(icon(confirmed ? "check" : "cancel"));
+    card.classList.add("answered", confirmed ? "confirmed" : "canceled");
+    awaitingConfirmation = false;
+    send({
+      function_response: { id: call.id, name: CONFIRMATION, response: { confirmed: confirmed } },
     });
   };
-  sim.addEventListener("click", () => responder(true));
-  nao.addEventListener("click", () => responder(false));
+  yes.addEventListener("click", () => answer(true));
+  no.addEventListener("click", () => answer(false));
 
-  aguardandoConfirmacao = true;
-  acrescentar(cartao);
-  sim.focus();
+  awaitingConfirmation = true;
+  appendToChat(card);
+  yes.focus();
 }
 
-async function enviar(parte) {
-  if (ocupado) return;
-  ocupado = true;
-  atualizarControles();
-  if (parte.text) balao("usuario", parte.text);
-  const espera = elemento("div", "balao agente digitando");
-  espera.setAttribute("role", "status");
-  espera.append(elemento("i"), elemento("i"), elemento("i"), elemento("span", "so-leitor", "Escrevendo…"));
-  acrescentar(espera);
+async function send(part) {
+  if (busy) return;
+  busy = true;
+  updateControls();
+  if (part.text) bubble("user", part.text);
+  const typing = element("div", "bubble agent typing");
+  typing.setAttribute("role", "status");
+  typing.append(element("i"), element("i"), element("i"), element("span", "sr-only", "Escrevendo…"));
+  appendToChat(typing);
   try {
-    const eventos = await rodar(parte);
-    espera.remove();
-    mostrar(eventos);
-  } catch (erro) {
-    espera.remove();
-    nota("Não consegui falar com o servidor: " + erro.message + ". Tente de novo.", true);
+    const events = await run(part);
+    typing.remove();
+    render(events);
+  } catch (error) {
+    typing.remove();
+    note("Não consegui falar com o servidor: " + error.message + ". Tente de novo.", true);
   } finally {
-    ocupado = false;
-    atualizarControles();
+    busy = false;
+    updateControls();
   }
 }
 
-function novaConversa() {
-  if (ocupado) return;
-  sessao = null;
-  aguardandoConfirmacao = false;
-  conversa.replaceChildren();
-  balao("agente", SAUDACAO);
-  atualizarControles();
+function newConversation() {
+  if (busy) return;
+  session = null;
+  awaitingConfirmation = false;
+  chat.replaceChildren();
+  bubble("agent", GREETING);
+  updateControls();
 }
 
-formulario.addEventListener("submit", (evento) => {
-  evento.preventDefault();
-  const texto = campo.value.trim();
-  if (!texto || ocupado || aguardandoConfirmacao) return;
-  campo.value = "";
-  enviar({ text: texto });
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (!text || busy || awaitingConfirmation) return;
+  input.value = "";
+  send({ text: text });
 });
 
-document.getElementById("nova").addEventListener("click", novaConversa);
+document.getElementById("new-conversation").addEventListener("click", newConversation);
 
-for (const [rotulo, texto] of SUGESTOES) {
-  const botao = elemento("button", "", rotulo);
-  botao.type = "button";
-  botao.title = texto;
-  botao.addEventListener("click", () => enviar({ text: texto }));
-  sugestoes.append(botao);
+for (const [label, text] of SUGGESTIONS) {
+  const button = element("button", "", label);
+  button.type = "button";
+  button.title = text;
+  button.addEventListener("click", () => send({ text: text }));
+  suggestions.append(button);
 }
 
-novaConversa();
+newConversation();
 </script>
 </body>
 </html>

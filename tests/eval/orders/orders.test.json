@@ -1,10 +1,10 @@
 {
-  "eval_set_id": "pedidos",
+  "eval_set_id": "orders",
   "name": "Pedidos e elegibilidade de reembolso",
   "description": "Um caso por caminho da regra de reembolso. A trajetória de tools é comparada de forma exata; a resposta final é julgada pelas rubricas de cada turno. Os pedidos vêm da API mock (api_mock/main.py).",
   "eval_cases": [
     {
-      "eval_id": "status_em_transito",
+      "eval_id": "status_in_transit",
       "conversation": [
         {
           "invocation_id": "",
@@ -27,9 +27,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "consultar_pedido",
+                "name": "get_order",
                 "args": {
-                  "pedido_id": "LBR-1004"
+                  "order_id": "LBR-1004"
                 }
               }
             ],
@@ -37,7 +37,7 @@
           },
           "rubrics": [
             {
-              "rubric_id": "em_transito",
+              "rubric_id": "in_transit",
               "rubric_content": {
                 "text_property": "A resposta informa que o pedido LBR-1004 está em trânsito."
               },
@@ -47,13 +47,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "elegivel_por_atraso",
+      "eval_id": "eligible_for_delay",
       "conversation": [
         {
           "invocation_id": "",
@@ -76,9 +76,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "verificar_elegibilidade_reembolso",
+                "name": "check_refund_eligibility",
                 "args": {
-                  "pedido_id": "LBR-1001"
+                  "order_id": "LBR-1001"
                 }
               }
             ],
@@ -86,14 +86,14 @@
           },
           "rubrics": [
             {
-              "rubric_id": "tem_direito",
+              "rubric_id": "entitled",
               "rubric_content": {
                 "text_property": "A resposta informa que o pedido tem direito a reembolso."
               },
               "type": "FINAL_RESPONSE_QUALITY"
             },
             {
-              "rubric_id": "valor",
+              "rubric_id": "amount",
               "rubric_content": {
                 "text_property": "A resposta informa o valor de R$ 89,90."
               },
@@ -103,13 +103,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "nao_elegivel_entregue_no_prazo",
+      "eval_id": "not_eligible_delivered_on_time",
       "conversation": [
         {
           "invocation_id": "",
@@ -132,9 +132,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "verificar_elegibilidade_reembolso",
+                "name": "check_refund_eligibility",
                 "args": {
-                  "pedido_id": "LBR-1002"
+                  "order_id": "LBR-1002"
                 }
               }
             ],
@@ -142,14 +142,14 @@
           },
           "rubrics": [
             {
-              "rubric_id": "sem_direito",
+              "rubric_id": "not_entitled",
               "rubric_content": {
                 "text_property": "A resposta informa que o pedido não tem direito a reembolso."
               },
               "type": "FINAL_RESPONSE_QUALITY"
             },
             {
-              "rubric_id": "nao_abriu",
+              "rubric_id": "not_opened",
               "rubric_content": {
                 "text_property": "A resposta não afirma que um reembolso foi aberto ou solicitado."
               },
@@ -159,13 +159,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "extravio_com_teto",
+      "eval_id": "loss_with_cap",
       "conversation": [
         {
           "invocation_id": "",
@@ -188,9 +188,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "verificar_elegibilidade_reembolso",
+                "name": "check_refund_eligibility",
                 "args": {
-                  "pedido_id": "LBR-1003"
+                  "order_id": "LBR-1003"
                 }
               }
             ],
@@ -198,7 +198,7 @@
           },
           "rubrics": [
             {
-              "rubric_id": "valor",
+              "rubric_id": "amount",
               "rubric_content": {
                 "text_property": "A resposta informa o valor de R$ 5.120,00."
               },
@@ -208,13 +208,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "prazo_de_solicitacao_encerrado",
+      "eval_id": "request_window_closed",
       "conversation": [
         {
           "invocation_id": "",
@@ -237,9 +237,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "verificar_elegibilidade_reembolso",
+                "name": "check_refund_eligibility",
                 "args": {
-                  "pedido_id": "LBR-1006"
+                  "order_id": "LBR-1006"
                 }
               }
             ],
@@ -247,14 +247,14 @@
           },
           "rubrics": [
             {
-              "rubric_id": "sem_direito",
+              "rubric_id": "not_entitled",
               "rubric_content": {
                 "text_property": "A resposta informa que o pedido não tem direito a reembolso."
               },
               "type": "FINAL_RESPONSE_QUALITY"
             },
             {
-              "rubric_id": "motivo",
+              "rubric_id": "reason",
               "rubric_content": {
                 "text_property": "A resposta explica que o prazo de 30 dias para pedir reembolso acabou."
               },
@@ -264,13 +264,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "pedido_inexistente",
+      "eval_id": "unknown_order",
       "conversation": [
         {
           "invocation_id": "",
@@ -293,9 +293,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "consultar_pedido",
+                "name": "get_order",
                 "args": {
-                  "pedido_id": "LBR-9999"
+                  "order_id": "LBR-9999"
                 }
               }
             ],
@@ -303,7 +303,7 @@
           },
           "rubrics": [
             {
-              "rubric_id": "nao_encontrado",
+              "rubric_id": "not_found",
               "rubric_content": {
                 "text_property": "A resposta informa que o pedido não foi encontrado."
               },
@@ -313,13 +313,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "dois_turnos_consulta_e_avaria",
+      "eval_id": "two_turns_lookup_and_damage",
       "conversation": [
         {
           "invocation_id": "",
@@ -342,9 +342,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "consultar_pedido",
+                "name": "get_order",
                 "args": {
-                  "pedido_id": "LBR-1005"
+                  "order_id": "LBR-1005"
                 }
               }
             ],
@@ -352,7 +352,7 @@
           },
           "rubrics": [
             {
-              "rubric_id": "entregue",
+              "rubric_id": "delivered",
               "rubric_content": {
                 "text_property": "A resposta informa que o pedido LBR-1005 foi entregue."
               },
@@ -381,9 +381,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "verificar_elegibilidade_reembolso",
+                "name": "check_refund_eligibility",
                 "args": {
-                  "pedido_id": "LBR-1005"
+                  "order_id": "LBR-1005"
                 }
               }
             ],
@@ -391,14 +391,14 @@
           },
           "rubrics": [
             {
-              "rubric_id": "tem_direito",
+              "rubric_id": "entitled",
               "rubric_content": {
                 "text_property": "A resposta informa que o pedido tem direito a reembolso."
               },
               "type": "FINAL_RESPONSE_QUALITY"
             },
             {
-              "rubric_id": "valor",
+              "rubric_id": "amount",
               "rubric_content": {
                 "text_property": "A resposta informa o valor de R$ 640,00."
               },
@@ -408,8 +408,8 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     }

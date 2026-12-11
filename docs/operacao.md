@@ -28,20 +28,20 @@ uv run python main.py         # terminal 2, porta 8080
 |---|---|---|
 | `GOOGLE_API_KEY` | sem padrão | Chave do Gemini (AI Studio). Segredo. |
 | `API_TOKEN` | sem padrão | Bearer token da API corporativa. Segredo. |
-| `MODELO` | `gemini-3.5-flash-lite` | Modelo do agente. |
-| `MODELO_TIMEOUT_S` | `30` | Prazo de cada chamada ao modelo (mínimo 10). |
+| `MODEL` | `gemini-3.5-flash-lite` | Modelo do agente. |
+| `MODEL_TIMEOUT_S` | `30` | Prazo de cada chamada ao modelo (mínimo 10). |
 | `API_BASE_URL` | `http://localhost:8001` | Endereço da API corporativa. |
 | `API_TIMEOUT_S` | `5` | Timeout de cada etapa da chamada HTTP. |
-| `API_MAX_TENTATIVAS` | `3` | Total de tentativas por chamada à API. |
-| `POLITICAS_BACKEND` | `local` | `local` ou `vertex`. |
+| `API_MAX_ATTEMPTS` | `3` | Total de tentativas por chamada à API. |
+| `POLICIES_BACKEND` | `local` | `local` ou `vertex`. |
 | `VERTEX_SEARCH_DATASTORE` | sem padrão | Data store, quando o backend é `vertex`. |
 | `LOG_LEVEL` | `INFO` | Nível do log. |
-| `OTEL_DESTINO` | `nenhum` | `console`, `otlp`, `gcp` ou `nenhum`. |
+| `OTEL_DESTINATION` | `none` | `console`, `otlp`, `gcp` ou `none`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | sem padrão | Coletor, quando o destino é `otlp`. |
 | `OTEL_TRACES_SAMPLER` | padrão do SDK | `always_on` grava o trace de toda requisição. Necessário no Cloud Run para ver as conversas. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
-| `ACESSO_SENHA` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
-| `INTERFACE_WEB` | `true` | `false` desliga a interface do ADK (`/dev-ui/`). A página em português continua. |
+| `ACCESS_PASSWORD` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
+| `WEB_UI` | `true` | `false` desliga a interface do ADK (`/dev-ui/`). A página em português continua. |
 | `HOST`, `PORT` | `127.0.0.1`, `8080` | Onde o servidor escuta. |
 
 ## Simular falhas da API
@@ -50,16 +50,16 @@ As taxas são frações de 0 a 1, lidas a cada requisição pela API mock.
 
 | Variável | Efeito |
 |---|---|
-| `MOCK_TAXA_5XX=0.5` | Metade das requisições responde 503, sem processar. |
-| `MOCK_TAXA_429=0.3` | 30% respondem 429 com `Retry-After: 1`. |
-| `MOCK_TAXA_TIMEOUT=0.2` | 20% são processadas e a resposta é segurada. |
-| `MOCK_ATRASO_TIMEOUT_S=10` | Quanto tempo a resposta é segurada. |
+| `MOCK_5XX_RATE=0.5` | Metade das requisições responde 503, sem processar. |
+| `MOCK_429_RATE=0.3` | 30% respondem 429 com `Retry-After: 1`. |
+| `MOCK_TIMEOUT_RATE=0.2` | 20% são processadas e a resposta é segurada. |
+| `MOCK_TIMEOUT_DELAY_S=10` | Quanto tempo a resposta é segurada. |
 
 Uma variável da API mock não simula falha e serve à demonstração pública:
 
 | Variável | Efeito |
 |---|---|
-| `MOCK_DADOS_POR_CONVERSA=true` | Cada conversa enxerga a própria cópia dos pedidos. O reembolso que um visitante abre não muda o exemplo do visitante seguinte. Sem ela, o estado é um só, como em um banco de verdade. |
+| `MOCK_DATA_PER_CONVERSATION=true` | Cada conversa enxerga a própria cópia dos pedidos. O reembolso que um visitante abre não muda o exemplo do visitante seguinte. Sem ela, o estado é um só, como em um banco de verdade. |
 
 No compose, defina a variável no `.env` e recrie o serviço:
 `docker compose up -d --force-recreate api-mock`.
@@ -81,11 +81,11 @@ Mensagens que importam:
 
 | Mensagem | Serviço | Significado |
 |---|---|---|
-| `tool executada` | agente | Uma tool terminou; `resultado` é `ok` ou o código do erro. |
-| `falha transitória na API, nova tentativa` | agente | O cliente HTTP vai tentar de novo. |
-| `chamada ao modelo falhou` | agente | Timeout, 503 ou cota do Gemini. |
-| `falha inesperada na tool` | agente | Erro não previsto; o stack trace está no campo `exception`. |
-| `requisição atendida` | API mock | Método, caminho, status e duração. |
+| `tool executed` | agente | Uma tool terminou; `result` é `ok` ou o código do erro. |
+| `transient API failure, retrying` | agente | O cliente HTTP vai tentar de novo. |
+| `model call failed` | agente | Timeout, 503 ou cota do Gemini. |
+| `unexpected tool failure` | agente | Erro não previsto; o stack trace está no campo `exception`. |
+| `request served` | API mock | Método, caminho, status e duração. |
 
 Para seguir uma conversa:
 `docker compose logs | grep <id da sessão>`.
@@ -95,28 +95,28 @@ Para seguir uma conversa:
 | Métrica | Atributos | Origem |
 |---|---|---|
 | `gen_ai.execute_tool.duration` | nome da tool | ADK |
-| `atendimento.tool.chamadas` | `tool`, `resultado` | este projeto |
-| `atendimento.api.retries` | `operacao`, `motivo` | este projeto |
-| `atendimento.api.erros` | `operacao`, `codigo` | este projeto |
-| `atendimento.api.duracao` | `operacao`, `resultado` | este projeto |
+| `support_agent.tool.calls` | `tool`, `result` | este projeto |
+| `support_agent.api.retries` | `operation`, `reason` | este projeto |
+| `support_agent.api.errors` | `operation`, `code` | este projeto |
+| `support_agent.api.duration` | `operation`, `result` | este projeto |
 
 ### Traces
 
-Com `OTEL_DESTINO=console` os spans saem no terminal. Com `otlp`, vão para o
+Com `OTEL_DESTINATION=console` os spans saem no terminal. Com `otlp`, vão para o
 coletor em `OTEL_EXPORTER_OTLP_ENDPOINT`. Com `gcp`, para o Cloud Trace.
 
 ## Quando algo dá errado
 
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
-| O agente responde "dificuldade técnica" | Falha na chamada ao modelo. | Ver `chamada ao modelo falhou` no log. Se for 429, é cota da chave. Se for 503 ou 504, o modelo está sobrecarregado: esperar ou trocar `MODELO`. |
-| Tool devolve `indisponivel` | API fora do ar ou lenta. | Ver as linhas de nova tentativa e a métrica `atendimento.api.retries`. |
-| `indisponivel` ao abrir reembolso | A API pode ter gravado sem conseguir responder. | Consultar o pedido. Repetir a operação é seguro: a chave de idempotência é a mesma. |
-| Tool devolve `nao_autorizado` | `API_TOKEN` diferente no agente e na API. | Conferir a variável nos dois serviços. |
-| Tool devolve `configuracao` | Variável obrigatória ausente ou inválida. | O log diz qual. |
-| Tool devolve `busca_indisponivel` | Agent Search sem credencial, sem o extra `gcp` ou fora do ar. | Ver `busca de políticas falhou` no log. |
+| O agente responde "dificuldade técnica" | Falha na chamada ao modelo. | Ver `model call failed` no log. Se for 429, é cota da chave. Se for 503 ou 504, o modelo está sobrecarregado: esperar ou trocar `MODEL`. |
+| Tool devolve `unavailable` | API fora do ar ou lenta. | Ver as linhas de nova tentativa e a métrica `support_agent.api.retries`. |
+| `unavailable` ao abrir reembolso | A API pode ter gravado sem conseguir responder. | Consultar o pedido. Repetir a operação é seguro: a chave de idempotência é a mesma. |
+| Tool devolve `unauthorized` | `API_TOKEN` diferente no agente e na API. | Conferir a variável nos dois serviços. |
+| Tool devolve `configuration` | Variável obrigatória ausente ou inválida. | O log diz qual. |
+| Tool devolve `search_unavailable` | Agent Search sem credencial, sem o extra `gcp` ou fora do ar. | Ver `policy search failed` no log. |
 | A conversa "esqueceu" tudo | O processo reiniciou; a sessão é em memória. | Esperado. Ver a decisão 5. |
-| A confirmação não aparece | O canal não trata `adk_request_confirmation`. | Usar a página de conversa ou responder pela API, como em `tests/apoio.py`. |
+| A confirmação não aparece | O canal não trata `adk_request_confirmation`. | Usar a página de conversa ou responder pela API, como em `tests/helpers.py`. |
 
 ## Deploy no Cloud Run
 
@@ -137,12 +137,12 @@ criar() { printf '%s' "$2" | gcloud secrets create "$1" --data-file=- \
   --replication-policy=user-managed --locations=$REGIAO; }
 criar GOOGLE_API_KEY "<chave do Gemini>"
 criar API_TOKEN "$(openssl rand -hex 32)"
-criar ACESSO_SENHA "$(python3 -c 'import secrets; print(secrets.token_urlsafe(15), end="")')"
+criar ACCESS_PASSWORD "$(python3 -c 'import secrets; print(secrets.token_urlsafe(15), end="")')"
 
 # 2. Conta de serviço: lê esses três segredos e grava traces e métricas. Mais nada.
 gcloud iam service-accounts create atendimento-demo
 export CONTA=atendimento-demo@$PROJETO.iam.gserviceaccount.com
-for SEGREDO in GOOGLE_API_KEY API_TOKEN ACESSO_SENHA; do
+for SEGREDO in GOOGLE_API_KEY API_TOKEN ACCESS_PASSWORD; do
   gcloud secrets add-iam-policy-binding $SEGREDO \
     --member="serviceAccount:$CONTA" --role=roles/secretmanager.secretAccessor
 done
@@ -154,27 +154,27 @@ done
 # 3. Imagem. Antes de enviar, confira que nenhum .env está na lista.
 gcloud meta list-files-for-upload | grep -E '(^|/)\.env'   # só .env.example
 gcloud artifacts repositories create atendimento --repository-format=docker --location=$REGIAO
-export IMAGEM=$REGIAO-docker.pkg.dev/$PROJETO/atendimento/app:$(git rev-parse --short HEAD)
+export IMAGEM=$REGIAO-docker.pkg.dev/$PROJETO/support_agent/app:$(git rev-parse --short HEAD)
 gcloud builds submit --region $REGIAO --tag $IMAGEM .
 
 # 4. API mock: pública, protegida pelo bearer token, com dados fictícios.
 gcloud run deploy logibr-api-mock --image $IMAGEM --region $REGIAO \
   --service-account $CONTA --command python --args=-m,api_mock \
   --set-secrets API_TOKEN=API_TOKEN:latest \
-  --set-env-vars MOCK_DADOS_POR_CONVERSA=true \
+  --set-env-vars MOCK_DATA_PER_CONVERSATION=true \
   --allow-unauthenticated --max-instances 1 --memory 512Mi
 export API_URL=$(gcloud run services describe logibr-api-mock --region $REGIAO --format 'value(status.url)')
 
 # 5. Agente: público, atrás da senha, com a interface do ADK desligada.
 gcloud run deploy atendimento --image $IMAGEM --region $REGIAO \
   --service-account $CONTA \
-  --set-secrets GOOGLE_API_KEY=GOOGLE_API_KEY:latest,API_TOKEN=API_TOKEN:latest,ACESSO_SENHA=ACESSO_SENHA:latest \
-  --set-env-vars API_BASE_URL=$API_URL,OTEL_DESTINO=gcp,OTEL_TRACES_SAMPLER=always_on,INTERFACE_WEB=false,GOOGLE_CLOUD_PROJECT=$PROJETO \
+  --set-secrets GOOGLE_API_KEY=GOOGLE_API_KEY:latest,API_TOKEN=API_TOKEN:latest,ACCESS_PASSWORD=ACCESS_PASSWORD:latest \
+  --set-env-vars API_BASE_URL=$API_URL,OTEL_DESTINATION=gcp,OTEL_TRACES_SAMPLER=always_on,WEB_UI=false,GOOGLE_CLOUD_PROJECT=$PROJETO \
   --allow-unauthenticated --max-instances 1 --memory 1Gi
 
 # Endereço e senha para passar a quem vai ver:
 gcloud run services describe atendimento --region $REGIAO --format 'value(status.url)'
-gcloud secrets versions access latest --secret=ACESSO_SENHA
+gcloud secrets versions access latest --secret=ACCESS_PASSWORD
 ```
 
 Uma versão nova é só o passo 3 (build) seguido de
@@ -188,8 +188,8 @@ token. Uma API corporativa real ficaria em rede privada.
 
 - **A API de telemetria exige o id do projeto no recurso do OpenTelemetry.** Sem
   o atributo `gcp.project_id`, cada lote de spans e métricas voltava com erro
-  400. A correção está em `configurar_telemetria`
-  (`atendimento/observabilidade.py`). As métricas exigem também uma região: no
+  400. A correção está em `configure_telemetry`
+  (`support_agent/observability.py`). As métricas exigem também uma região: no
   Cloud Run ela é detectada; fora do Google Cloud, defina
   `OTEL_RESOURCE_ATTRIBUTES=cloud.region=<região>`.
 - **O Cloud Run decide a amostragem dos traces.** Ele marca cada requisição como
@@ -207,7 +207,7 @@ token. Uma API corporativa real ficaria em rede privada.
   pedido LBR-1001 só pode ser reembolsado uma vez, então quem chegasse depois
   via "já reembolsado" no lugar da confirmação. O teste pelo subdomínio falhou
   exatamente assim. Por isso a API mock da demonstração roda com
-  `MOCK_DADOS_POR_CONVERSA=true` (decisão 34).
+  `MOCK_DATA_PER_CONVERSATION=true` (decisão 34).
 
 ### Domínio próprio
 
@@ -223,7 +223,7 @@ npx wrangler deploy     # publica o Worker e cria o registro DNS e o certificado
 ```
 
 O endereço e o destino ficam em `infra/cloudflare/wrangler.toml` (`pattern` e
-`ORIGEM`). Conferido pelo domínio próprio: 401 sem a senha, o pedido de senha
+`ORIGIN`). Conferido pelo domínio próprio: 401 sem a senha, o pedido de senha
 do navegador chega intacto, e a conversa completa funciona com ela.
 
 - **A senha continua sendo conferida pelo servidor do agente.** O Worker não
@@ -269,9 +269,9 @@ senha certa, com o IP, o país e o navegador do visitante:
 
 ```bash
 gcloud logging read 'resource.type="cloud_run_revision"
-  AND resource.labels.service_name="atendimento" AND jsonPayload.message="página aberta"' \
+  AND resource.labels.service_name="atendimento" AND jsonPayload.message="page opened"' \
   --freshness=7d --limit=200 \
-  --format='table(timestamp.date("%d/%m %H:%M", tz="America/Sao_Paulo"), jsonPayload.visitante_ip, jsonPayload.visitante_pais, jsonPayload.navegador)'
+  --format='table(timestamp.date("%d/%m %H:%M", tz="America/Sao_Paulo"), jsonPayload.visitor_ip, jsonPayload.visitor_country, jsonPayload.user_agent)'
 ```
 
 O IP e o país vêm de cabeçalhos que o Worker do Cloudflare acrescenta. Quem
@@ -291,7 +291,7 @@ gcloud logging read 'resource.type="cloud_run_revision"
 
 A senha é a mesma para todos, então o registro mostra de onde e quando, não
 quem. O texto das mensagens não é gravado; os logs do agente mostram só as
-ferramentas usadas em cada conversa (`message="tool executada"`).
+ferramentas usadas em cada conversa (`message="tool executed"`).
 
 ### Apagar tudo
 
@@ -316,7 +316,7 @@ Faturamento → Orçamentos e alertas. O Worker e o subdomínio ficam no Cloudfl
 ### Variações não executadas
 
 - **Agent Search** (antigo Vertex AI Search): crie um data store com os
-  arquivos de `docs/politicas`, defina `POLITICAS_BACKEND=vertex` e
+  arquivos de `docs/politicas`, defina `POLICIES_BACKEND=vertex` e
   `VERTEX_SEARCH_DATASTORE`, e conceda `roles/discoveryengine.viewer` à conta de
   serviço.
 - **Gemini pelo Vertex AI, sem chave**: troque o segredo `GOOGLE_API_KEY` por
@@ -324,14 +324,14 @@ Faturamento → Orçamentos e alertas. O Worker e o subdomínio ficam no Cloudfl
   `GOOGLE_CLOUD_LOCATION`, e conceda `roles/aiplatform.user`.
 - **Túnel em vez de nuvem**: com o compose rodando na sua máquina,
   `cloudflared tunnel --url http://localhost:8080` gera um endereço público
-  temporário. Defina `ACESSO_SENHA` e `INTERFACE_WEB=false` antes.
+  temporário. Defina `ACCESS_PASSWORD` e `WEB_UI=false` antes.
 
 ## Antes de divulgar o endereço
 
-- `ACESSO_SENHA` definida, com valor longo e aleatório. O navegador pede usuário
+- `ACCESS_PASSWORD` definida, com valor longo e aleatório. O navegador pede usuário
   e senha: o usuário pode ser qualquer um. É uma trava de demonstração, não
   autenticação (decisão 31).
-- `INTERFACE_WEB=false`, para desligar a interface do ADK, que mostra sessões e
+- `WEB_UI=false`, para desligar a interface do ADK, que mostra sessões e
   traces de todos.
 - Um limite de gasto: o do Cloud Run, acima, e o da chave do Gemini.
 - Todos os dados são fictícios, mas as conversas ficam na memória do processo

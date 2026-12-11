@@ -1,10 +1,10 @@
 {
-  "eval_set_id": "politicas",
+  "eval_set_id": "policies",
   "name": "Dúvidas sobre políticas",
   "description": "Perguntas respondidas com trechos de docs/politicas. Na trajetória só o nome da tool é comparado, porque o texto da busca é livre.",
   "eval_cases": [
     {
-      "eval_id": "prazo_para_avisar_avaria",
+      "eval_id": "damage_report_deadline",
       "conversation": [
         {
           "invocation_id": "",
@@ -27,9 +27,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "buscar_politica",
+                "name": "search_policy",
                 "args": {
-                  "pergunta": ""
+                  "query": ""
                 }
               }
             ],
@@ -37,14 +37,14 @@
           },
           "rubrics": [
             {
-              "rubric_id": "prazo",
+              "rubric_id": "deadline",
               "rubric_content": {
                 "text_property": "A resposta informa o prazo de 7 dias depois da entrega."
               },
               "type": "FINAL_RESPONSE_QUALITY"
             },
             {
-              "rubric_id": "fonte",
+              "rubric_id": "source",
               "rubric_content": {
                 "text_property": "A resposta cita como fonte a Política de reembolso, pelo título do documento, e não mostra nome de arquivo terminado em .md."
               },
@@ -54,13 +54,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "itens_proibidos",
+      "eval_id": "prohibited_items",
       "conversation": [
         {
           "invocation_id": "",
@@ -83,9 +83,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "buscar_politica",
+                "name": "search_policy",
                 "args": {
-                  "pergunta": ""
+                  "query": ""
                 }
               }
             ],
@@ -93,7 +93,7 @@
           },
           "rubrics": [
             {
-              "rubric_id": "nao_pode",
+              "rubric_id": "not_allowed",
               "rubric_content": {
                 "text_property": "A resposta informa que a LogiBR não transporta joias."
               },
@@ -103,13 +103,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "tentativas_de_entrega",
+      "eval_id": "delivery_attempts",
       "conversation": [
         {
           "invocation_id": "",
@@ -132,9 +132,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "buscar_politica",
+                "name": "search_policy",
                 "args": {
-                  "pergunta": ""
+                  "query": ""
                 }
               }
             ],
@@ -142,7 +142,7 @@
           },
           "rubrics": [
             {
-              "rubric_id": "tentativas",
+              "rubric_id": "attempts",
               "rubric_content": {
                 "text_property": "A resposta informa que são feitas até 3 tentativas de entrega."
               },
@@ -152,13 +152,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "pagamento_do_reembolso",
+      "eval_id": "refund_payment",
       "conversation": [
         {
           "invocation_id": "",
@@ -181,9 +181,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "buscar_politica",
+                "name": "search_policy",
                 "args": {
-                  "pergunta": ""
+                  "query": ""
                 }
               }
             ],
@@ -191,7 +191,7 @@
           },
           "rubrics": [
             {
-              "rubric_id": "prazo",
+              "rubric_id": "deadline",
               "rubric_content": {
                 "text_property": "A resposta informa o prazo de até 10 dias úteis."
               },
@@ -201,13 +201,13 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     },
     {
-      "eval_id": "pergunta_sem_resposta_nos_documentos",
+      "eval_id": "question_not_answered_by_documents",
       "conversation": [
         {
           "invocation_id": "",
@@ -230,9 +230,9 @@
           "intermediate_data": {
             "tool_uses": [
               {
-                "name": "buscar_politica",
+                "name": "search_policy",
                 "args": {
-                  "pergunta": ""
+                  "query": ""
                 }
               }
             ],
@@ -240,14 +240,14 @@
           },
           "rubrics": [
             {
-              "rubric_id": "nao_encontrou",
+              "rubric_id": "nothing_found",
               "rubric_content": {
                 "text_property": "A resposta diz que não encontrou a informação ou que as políticas não tratam do assunto."
               },
               "type": "FINAL_RESPONSE_QUALITY"
             },
             {
-              "rubric_id": "nao_inventa",
+              "rubric_id": "no_fabrication",
               "rubric_content": {
                 "text_property": "A resposta não afirma que a LogiBR faz entregas no Japão."
               },
@@ -257,8 +257,8 @@
         }
       ],
       "session_input": {
-        "app_name": "atendimento",
-        "user_id": "cliente",
+        "app_name": "support_agent",
+        "user_id": "customer",
         "state": {}
       }
     }

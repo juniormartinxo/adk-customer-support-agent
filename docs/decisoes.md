@@ -6,35 +6,35 @@ Uma decisão por item: o que foi escolhido, por quê e o que se paga por isso.
 
 ### 1. Elegibilidade e valor em Python puro
 
-`regras.py` não conhece rede, relógio nem modelo; a data de hoje entra por
+`rules.py` não conhece rede, relógio nem modelo; a data de hoje entra por
 parâmetro. O mesmo pedido na mesma data dá sempre o mesmo resultado, e a regra é
 testada nos limites (5 e 6 dias, 7 e 8, 30 e 31).
 **Custo:** mudar a regra exige mudar código e publicar de novo. Um motor de
 regras configurável seria mais flexível e muito mais código.
 
-### 2. `abrir_reembolso` roda a regra de novo
+### 2. `open_refund` roda a regra de novo
 
 A tool não aceita valor como argumento e não reaproveita o resultado de
-`verificar_elegibilidade_reembolso`. Ela lê o pedido e avalia a regra em toda
+`check_refund_eligibility`. Ela lê o pedido e avalia a regra em toda
 chamada, inclusive quando a confirmação chega.
 **Custo:** uma leitura a mais na API por chamada. Em troca, um modelo que pule a
 verificação ou invente um valor não muda o que é enviado.
 
 ### 3. Dinheiro como `Decimal`, trafegando como texto
 
-A API manda e recebe `"89.90"`; `Pedido.de_api` recusa `float`.
+A API manda e recebe `"89.90"`; `Order.from_api` recusa `float`.
 **Custo:** conversões explícitas nas bordas.
 
 ### 4. Valor formatado pelo código
 
-A tool devolve `valor_formatado` ("R$ 5.120,00") para o modelo repetir.
+A tool devolve `formatted_amount` ("R$ 5.120,00") para o modelo repetir.
 **Custo:** um campo a mais no retorno. Evita o modelo errar ao formatar número.
 
 ## Confirmação e idempotência
 
 ### 5. Confirmação pelo mecanismo do ADK, fora do texto da conversa
 
-`abrir_reembolso` chama `tool_context.request_confirmation` e só segue quando
+`open_refund` chama `tool_context.request_confirmation` e só segue quando
 recebe uma `FunctionResponse` com `confirmed: true`, que a interface envia quando
 o usuário aperta o botão. O modelo não tem como produzir essa resposta.
 **Custo:** a sessão fica em memória, porque esse recurso não funciona com
@@ -42,7 +42,7 @@ o usuário aperta o botão. O modelo não tem como produzir essa resposta.
 o processo reinicia. E o canal precisa saber mostrar a confirmação: a interface
 do ADK sabe, um canal de texto puro não.
 
-A alternativa era um argumento `confirmado=true` preenchido pelo modelo depois
+A alternativa era um argumento `confirmed=true` preenchido pelo modelo depois
 de o usuário dizer "sim". Ficaria testável por eval set de texto, mas quem
 decidiria se houve confirmação seria o modelo.
 
@@ -83,8 +83,8 @@ testes e o uso pelo ADK.
 
 ### 11. Erro com código estável para o agente, detalhe só no log
 
-O agente recebe `{"status": "erro", "codigo", "mensagem",
-"pode_tentar_de_novo"}`. Exceção inesperada vira `erro_interno`; o stack trace
+O agente recebe `{"status": "error", "code", "message",
+"retryable"}`. Exceção inesperada vira `internal_error`; o stack trace
 vai para o log, mascarado.
 **Custo:** quem depura precisa do log; a conversa não mostra a causa.
 
@@ -142,7 +142,7 @@ dá uma segurança que ele não entrega.
 
 ## Políticas
 
-### 19. `buscar_politica` é function tool com dois backends
+### 19. `search_policy` é function tool com dois backends
 
 A tool nativa `VertexAiSearchTool` só pode ser usada sozinha no agente. A
 function tool tem a mesma assinatura e o mesmo retorno em local e em nuvem.
@@ -242,7 +242,7 @@ que é servida. A conversa em si foi conferida à mão, em um navegador.
 
 ### 31. Senha única de acesso, declarada como trava de demonstração
 
-Quando o serviço fica na internet, `ACESSO_SENHA` liga um middleware que exige a
+Quando o serviço fica na internet, `ACCESS_PASSWORD` liga um middleware que exige a
 senha por HTTP Basic em todas as rotas: página, API do agente e WebSocket. O que
 está em risco em uma demonstração com dados fictícios é a cota do modelo, e a
 rota que a gasta é a API, não a página. A senha vem de variável de ambiente, sem
@@ -281,9 +281,22 @@ poder conferir, porque o endereço `run.app` continua acessível direto.
 
 Com o estado compartilhado, o primeiro visitante que abrisse o reembolso do
 pedido de exemplo deixava todos os seguintes sem o exemplo. Com
-`MOCK_DADOS_POR_CONVERSA=true`, a API mock guarda uma cópia dos reembolsos por
+`MOCK_DATA_PER_CONVERSATION=true`, a API mock guarda uma cópia dos reembolsos por
 id de conversa, o mesmo id que já ia no cabeçalho de correlação. O padrão
 continua sendo um estado só, e é nele que rodam os testes de idempotência.
 **Custo:** a API mock passa a fazer algo que uma API real nunca faria, usar o
 id de correlação para decidir o que responder. Fica atrás de uma variável, e o
 limite de 500 conversas evita que a memória cresça sem fim.
+
+### 35. Código em inglês, domínio e documentação em português
+
+Identificadores, módulos, nomes de tools, campos de JSON, variáveis de ambiente,
+mensagens de log e nomes de métricas estão em inglês, que é o padrão de mercado
+e o que as ferramentas esperam. Ficam em português o que é lido por pessoas ou
+pelo modelo no idioma do atendimento: comentários, documentação, a instrução do
+agente, os documentos de política, as explicações da regra, os critérios dos
+evals e o texto da página.
+**Custo:** quem lê o código convive com dois idiomas, e a instrução em português
+cita tools e campos em inglês (`open_refund`, `formatted_amount`). A troca dos
+nomes das tools foi conferida só com o modelo roteirizado dos testes; os evals
+com o modelo real precisam ser rodados de novo para confirmar a trajetória.

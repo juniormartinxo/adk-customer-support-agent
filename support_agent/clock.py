@@ -7,8 +7,8 @@ Brasília, não no fuso do servidor (no Cloud Run, UTC).
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-FUSO = ZoneInfo("America/Sao_Paulo")
+TIMEZONE = ZoneInfo("America/Sao_Paulo")
 
 
-def hoje() -> date:
-    return datetime.now(FUSO).date()
+def today() -> date:
+    return datetime.now(TIMEZONE).date()

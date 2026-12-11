@@ -38,7 +38,7 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
-    "requer_chave_api: chama o modelo Gemini de verdade; é pulado sem GOOGLE_API_KEY",
+    "requires_api_key: chama o modelo Gemini de verdade; é pulado sem GOOGLE_API_KEY",
 ]
 
 [dependency-groups]

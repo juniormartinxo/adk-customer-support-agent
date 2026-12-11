@@ -12,18 +12,18 @@ from pathlib import Path
 import pytest
 from google.adk.evaluation.agent_evaluator import AgentEvaluator
 
-from atendimento.agent import root_agent
+from support_agent.agent import root_agent
 
-pytestmark = pytest.mark.requer_chave_api
+pytestmark = pytest.mark.requires_api_key
 
-PASTA = Path(__file__).parent
+EVAL_DIR = Path(__file__).parent
 
 
-@pytest.mark.parametrize("conjunto", ["pedidos", "politicas"])
-async def test_eval_set(conjunto, api_mock):
+@pytest.mark.parametrize("eval_set", ["orders", "policies"])
+async def test_eval_set(eval_set, api_mock):
     await AgentEvaluator.evaluate(
         agent_module=root_agent,
-        eval_dataset_file_path_or_dir=str(PASTA / conjunto / f"{conjunto}.test.json"),
+        eval_dataset_file_path_or_dir=str(EVAL_DIR / eval_set / f"{eval_set}.test.json"),
         # Uma rodada por caso, para caber na cota gratuita. O padrão do ADK é 2.
         num_runs=1,
     )

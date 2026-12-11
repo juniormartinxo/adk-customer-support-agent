@@ -14,45 +14,45 @@ from starlette.datastructures import Headers
 from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-_DESAFIO = {"WWW-Authenticate": 'Basic realm="Atendimento LogiBR", charset="UTF-8"'}
+_CHALLENGE = {"WWW-Authenticate": 'Basic realm="Atendimento LogiBR", charset="UTF-8"'}
 
 
-class ExigirSenha:
+class RequirePassword:
     """Middleware ASGI: barra toda requisição HTTP e WebSocket sem a senha.
 
     Fica na frente de todas as rotas, e não só da página: a API do agente
     (/run) é o que de fato gasta a cota.
     """
 
-    def __init__(self, app: ASGIApp, senha: str) -> None:
-        if not senha:
-            raise ValueError("senha vazia")
+    def __init__(self, app: ASGIApp, password: str) -> None:
+        if not password:
+            raise ValueError("empty password")
         self._app = app
-        self._senha = senha.encode()
+        self._password = password.encode()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] not in ("http", "websocket") or self._autorizado(scope):
+        if scope["type"] not in ("http", "websocket") or self._authorized(scope):
             await self._app(scope, receive, send)
         elif scope["type"] == "http":
-            resposta = Response(
+            response = Response(
                 "Senha necessária.",
                 status_code=401,
-                headers=_DESAFIO,
+                headers=_CHALLENGE,
                 media_type="text/plain; charset=utf-8",
             )
-            await resposta(scope, receive, send)
+            await response(scope, receive, send)
         else:
             # Fechar antes de aceitar: o servidor responde 403 ao pedido de WebSocket.
             await send({"type": "websocket.close", "code": 1008})
 
-    def _autorizado(self, scope: Scope) -> bool:
-        esquema, _, credencial = Headers(scope=scope).get("authorization", "").partition(" ")
-        if esquema.lower() != "basic":
+    def _authorized(self, scope: Scope) -> bool:
+        scheme, _, credential = Headers(scope=scope).get("authorization", "").partition(" ")
+        if scheme.lower() != "basic":
             return False
         try:
             # O nome de usuário é ignorado: só a senha vale.
-            _, separador, senha = base64.b64decode(credencial, validate=True).partition(b":")
+            _, separator, password = base64.b64decode(credential, validate=True).partition(b":")
         except (binascii.Error, ValueError):
             return False
         # Tempo constante: a demora da resposta não revela quantos caracteres batem.
-        return bool(separador) and secrets.compare_digest(senha, self._senha)
+        return bool(separator) and secrets.compare_digest(password, self._password)

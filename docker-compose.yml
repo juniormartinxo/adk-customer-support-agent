@@ -6,7 +6,7 @@
 # As variáveis vêm de .env e de .env.local (o segundo vence). Os dois ficam fora
 # do git. Obrigatórias: GOOGLE_API_KEY e API_TOKEN.
 
-x-arquivos-de-ambiente: &arquivos-de-ambiente
+x-env-files: &env-files
   - path: .env
     required: false
   - path: .env.local
@@ -16,7 +16,7 @@ services:
   api-mock:
     build: .
     command: ["python", "-m", "api_mock"]
-    env_file: *arquivos-de-ambiente
+    env_file: *env-files
     environment:
       HOST: 0.0.0.0
       PORT: "8001"
@@ -30,9 +30,9 @@ services:
       timeout: 3s
       retries: 10
 
-  agente:
+  agent:
     build: .
-    env_file: *arquivos-de-ambiente
+    env_file: *env-files
     environment:
       HOST: 0.0.0.0
       PORT: "8080"

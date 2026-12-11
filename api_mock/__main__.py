@@ -4,13 +4,13 @@ import os
 
 import uvicorn
 
-from atendimento.observabilidade import configurar_logs
+from support_agent.observability import configure_logging
 
-from .main import criar_app
+from .main import create_app
 
-configurar_logs()
+configure_logging()
 uvicorn.run(
-    criar_app(),
+    create_app(),
     # 127.0.0.1 por padrão; no contêiner, HOST=0.0.0.0.
     host=os.environ.get("HOST", "127.0.0.1"),
     port=int(os.environ.get("PORT", "8001")),

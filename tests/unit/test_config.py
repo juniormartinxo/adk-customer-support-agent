@@ -1,59 +1,59 @@
 import pytest
 
-from atendimento.config import (
-    ErroDeConfiguracao,
-    carregar_config,
-    modelo_configurado,
-    timeout_do_modelo_s,
+from support_agent.config import (
+    ConfigError,
+    configured_model,
+    load_config,
+    model_timeout_s,
 )
 
 
-def test_valores_padrao_com_o_minimo():
-    config = carregar_config({"API_TOKEN": "t0k3n"})
+def test_defaults_with_the_minimum():
+    config = load_config({"API_TOKEN": "t0k3n"})
 
     assert config.api_base_url == "http://localhost:8001"
     assert config.api_timeout_s == 5.0
-    assert config.api_max_tentativas == 3
-    assert config.politicas_backend == "local"
+    assert config.api_max_attempts == 3
+    assert config.policies_backend == "local"
 
 
-def test_sem_token_falha_dizendo_qual_variavel_falta():
-    with pytest.raises(ErroDeConfiguracao, match="API_TOKEN"):
-        carregar_config({})
+def test_missing_token_fails_naming_the_variable():
+    with pytest.raises(ConfigError, match="API_TOKEN"):
+        load_config({})
 
 
-def test_token_nao_aparece_no_repr():
-    config = carregar_config({"API_TOKEN": "segredo-123"})
+def test_token_is_not_in_repr():
+    config = load_config({"API_TOKEN": "segredo-123"})
 
     assert "segredo-123" not in repr(config)
 
 
-def test_backend_vertex_exige_serving_config():
-    with pytest.raises(ErroDeConfiguracao, match="VERTEX_SEARCH_DATASTORE"):
-        carregar_config({"API_TOKEN": "t", "POLITICAS_BACKEND": "vertex"})
+def test_vertex_backend_requires_serving_config():
+    with pytest.raises(ConfigError, match="VERTEX_SEARCH_DATASTORE"):
+        load_config({"API_TOKEN": "t", "POLICIES_BACKEND": "vertex"})
 
 
-def test_backend_desconhecido_e_recusado():
-    with pytest.raises(ErroDeConfiguracao, match="POLITICAS_BACKEND"):
-        carregar_config({"API_TOKEN": "t", "POLITICAS_BACKEND": "elastic"})
+def test_unknown_backend_is_rejected():
+    with pytest.raises(ConfigError, match="POLICIES_BACKEND"):
+        load_config({"API_TOKEN": "t", "POLICIES_BACKEND": "elastic"})
 
 
-@pytest.mark.parametrize("valor", ["abc", "0", "-1"])
-def test_timeout_invalido_e_recusado(valor):
-    with pytest.raises(ErroDeConfiguracao, match="API_TIMEOUT_S"):
-        carregar_config({"API_TOKEN": "t", "API_TIMEOUT_S": valor})
+@pytest.mark.parametrize("value", ["abc", "0", "-1"])
+def test_invalid_timeout_is_rejected(value):
+    with pytest.raises(ConfigError, match="API_TIMEOUT_S"):
+        load_config({"API_TOKEN": "t", "API_TIMEOUT_S": value})
 
 
-def test_modelo_vem_do_ambiente_ou_do_padrao():
-    assert modelo_configurado({"MODELO": "gemini-x"}) == "gemini-x"
-    assert modelo_configurado({"MODELO": " "}) == "gemini-3.5-flash-lite"
-    assert modelo_configurado({}) == "gemini-3.5-flash-lite"
+def test_model_comes_from_env_or_default():
+    assert configured_model({"MODEL": "gemini-x"}) == "gemini-x"
+    assert configured_model({"MODEL": " "}) == "gemini-3.5-flash-lite"
+    assert configured_model({}) == "gemini-3.5-flash-lite"
 
 
-def test_timeout_do_modelo_nunca_fica_abaixo_do_minimo_da_api():
-    assert timeout_do_modelo_s({}) == 30.0
-    assert timeout_do_modelo_s({"MODELO_TIMEOUT_S": "3"}) == 10.0
+def test_model_timeout_never_goes_below_the_api_minimum():
+    assert model_timeout_s({}) == 30.0
+    assert model_timeout_s({"MODEL_TIMEOUT_S": "3"}) == 10.0
 
 
-def test_pasta_de_politicas_padrao_existe_no_repositorio():
-    assert carregar_config({"API_TOKEN": "t"}).politicas_dir.name == "politicas"
+def test_default_policies_dir_exists_in_the_repo():
+    assert load_config({"API_TOKEN": "t"}).policies_dir.name == "politicas"

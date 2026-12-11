@@ -22,7 +22,7 @@ jobs:
         run: uv run ruff check .
       - name: Formatação
         run: uv run ruff format --check .
-      # Sem GOOGLE_API_KEY, os testes marcados com requer_chave_api são pulados
+      # Sem GOOGLE_API_KEY, os testes marcados com requires_api_key são pulados
       # (tests/conftest.py). O CI não chama o modelo.
       - name: Testes unitários
         run: uv run pytest
