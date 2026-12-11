@@ -456,3 +456,17 @@ intactos.
 **Custo:** continua sendo expressão regular (decisão 14): nome e endereço
 passam, e um formato que ninguém testou também. Um número de 11 dígitos
 separado por espaços nos mesmos lugares de um CPF vira CPF mascarado.
+
+### 46. A página avisa o que registra, e o nome de usuário não é gravado
+
+O registro de acesso (decisão 33) grava IP, país e navegador de quem abre a
+página, e a página não dizia isso. Agora o rodapé diz: "Registramos IP, país e
+navegador de acesso, por 30 dias, só para saber se a demonstração foi aberta".
+Os 30 dias são a retenção do bucket `_Default` do Cloud Logging, conferida no
+projeto. O nome de usuário digitado na caixa da senha não é gravado: a senha é
+a mesma para todos, então o nome não identifica ninguém com segurança e seria
+só mais um dado pessoal sem uso.
+**Custo:** é aviso, não consentimento: quem abre a página já foi registrado
+quando lê o rodapé. Para uma demonstração enviada a avaliadores, com o registro
+mínimo e prazo definido, foi o suficiente. Não há como saber qual avaliador
+abriu a página, só que alguém abriu.

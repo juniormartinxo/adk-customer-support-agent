@@ -137,3 +137,13 @@ def test_page_sends_the_other_security_headers():
     assert headers["x-frame-options"] == "DENY"
     assert headers["referrer-policy"] == "no-referrer"
     assert headers["strict-transport-security"].startswith("max-age=")
+
+
+def test_page_tells_the_visitor_what_is_recorded():
+    # O registro de acesso (page opened) grava IP, país e navegador: a página
+    # precisa dizer isso a quem a abre.
+    from support_agent.page import PAGE
+
+    text = " ".join(PAGE.read_text(encoding="utf-8").split())
+
+    assert "Registramos IP, país e navegador de acesso, por 30 dias" in text
