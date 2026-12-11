@@ -23,7 +23,7 @@ uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
 retorna (`atendimento/tools.py:219`). O teste
 `tests/unit/test_agente.py:78` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
-em memória (`main.py:39`), porque o recurso não funciona
+em memória (`main.py:40`), porque o recurso não funciona
 com sessão em banco.
 
 ## 3. O servidor gravou o reembolso, mas a resposta se perdeu. O que acontece?
@@ -103,7 +103,7 @@ Só em variável de ambiente. `carregar_config` falha se `API_TOKEN` faltar, em
 vez de usar um valor padrão (`atendimento/config.py:56`), e o
 token fica fora do `repr` do objeto (`atendimento/config.py:31`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
-recebe segredo nenhum (`Dockerfile:33`). A API compara o token em
+recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
 tempo constante (`api_mock/main.py:171`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?

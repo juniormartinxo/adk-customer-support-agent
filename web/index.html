@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atendimento LogiBR</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --fundo: #f4f5f7; --superficie: #ffffff; --texto: #1c2430; --suave: #5b6676;
+    --borda: #dde1e7; --destaque: #0d5f56; --sobre-destaque: #ffffff;
+    --balao-usuario: #0d5f56; --balao-agente: #ffffff; --aviso: #fff7e0; --borda-aviso: #e6c65c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fundo: #12161c; --superficie: #1b212a; --texto: #e8ecf1; --suave: #9aa5b4;
+      --borda: #2c3440; --destaque: #3fb5a3; --sobre-destaque: #06201c;
+      --balao-usuario: #1f6f64; --balao-agente: #1b212a; --aviso: #2b2613; --borda-aviso: #77651f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; height: 100dvh;
+    background: var(--fundo); color: var(--texto);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .coluna { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header { background: var(--superficie); border-bottom: 1px solid var(--borda); }
+  header .coluna { display: flex; align-items: center; gap: 12px; padding-block: 12px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 9px; flex: none; display: grid; place-items: center;
+    background: var(--destaque); color: var(--sobre-destaque); font-weight: 700;
+  }
+  h1 { font-size: 1.05rem; margin: 0; line-height: 1.2; }
+  header p { margin: 0; font-size: .82rem; color: var(--suave); }
+  header .titulo { flex: 1; min-width: 0; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; }
+  button:disabled { cursor: default; opacity: .55; }
+  .secundario {
+    background: transparent; color: var(--texto); border: 1px solid var(--borda); padding: 7px 12px;
+    font-size: .9rem; white-space: nowrap;
+  }
+  .principal { background: var(--destaque); color: var(--sobre-destaque); border: 0; padding: 9px 16px; font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+
+  main { flex: 1; overflow-y: auto; }
+  #conversa { display: flex; flex-direction: column; gap: 10px; padding-block: 18px; }
+  .balao {
+    max-width: 85%; padding: 10px 14px; border-radius: 14px; overflow-wrap: anywhere;
+    border: 1px solid var(--borda); background: var(--balao-agente);
+  }
+  .balao.usuario {
+    align-self: flex-end; background: var(--balao-usuario); color: #fff; border-color: transparent;
+    border-bottom-right-radius: 4px;
+  }
+  .balao.agente { align-self: flex-start; border-bottom-left-radius: 4px; }
+  .balao.digitando { color: var(--suave); font-style: italic; }
+  .nota { align-self: center; font-size: .85rem; color: var(--suave); text-align: center; }
+  .nota.erro { color: inherit; background: var(--aviso); border: 1px solid var(--borda-aviso); padding: 6px 12px; border-radius: 8px; }
+
+  .confirmacao {
+    align-self: flex-start; max-width: 85%; padding: 14px; border-radius: 14px;
+    background: var(--aviso); border: 1px solid var(--borda-aviso);
+  }
+  .confirmacao p { margin: 0 0 4px; font-weight: 600; }
+  .confirmacao small { display: block; color: var(--suave); margin-bottom: 12px; }
+  .confirmacao .botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  details.bastidores { align-self: flex-start; max-width: 100%; font-size: .85rem; color: var(--suave); }
+  details.bastidores summary { cursor: pointer; padding: 2px 0; }
+  details.bastidores code { font-family: ui-monospace, "Cascadia Code", Menlo, monospace; }
+  details.bastidores h3 { font-size: .8rem; margin: 10px 0 4px; font-weight: 600; color: var(--texto); }
+  details.bastidores pre {
+    margin: 0; padding: 10px; border-radius: 8px; background: var(--superficie); border: 1px solid var(--borda);
+    color: var(--texto); font: .78rem/1.45 ui-monospace, "Cascadia Code", Menlo, monospace;
+    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto;
+  }
+
+  .rodape { background: var(--superficie); border-top: 1px solid var(--borda); }
+  .rodape .coluna { padding-block: 10px 12px; }
+  #sugestoes { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; }
+  #sugestoes button {
+    flex: none; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda);
+    padding: 6px 12px; border-radius: 999px; font-size: .88rem;
+  }
+  form { display: flex; gap: 8px; }
+  input[type=text] {
+    flex: 1; min-width: 0; font: inherit; color: var(--texto); background: var(--fundo);
+    border: 1px solid var(--borda); border-radius: 8px; padding: 9px 12px;
+  }
+  .legenda { margin: 10px 0 0; font-size: .78rem; color: var(--suave); }
+  .legenda a { color: inherit; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="coluna">
+    <span class="logo" aria-hidden="true">L</span>
+    <div class="titulo">
+      <h1>Atendimento LogiBR</h1>
+      <p>Demonstração: empresa e pedidos fictícios</p>
+    </div>
+    <button class="secundario" id="nova" type="button">Nova conversa</button>
+  </div>
+</header>
+
+<main>
+  <div class="coluna" id="conversa" role="log" aria-live="polite"></div>
+</main>
+
+<div class="rodape">
+  <div class="coluna">
+    <div id="sugestoes" aria-label="Exemplos de pergunta"></div>
+    <form id="formulario" autocomplete="off">
+      <input type="text" id="mensagem" maxlength="1000" aria-label="Sua mensagem"
+             placeholder="Escreva sua mensagem">
+      <button class="principal" id="enviar" type="submit">Enviar</button>
+    </form>
+    <p class="legenda">
+      O direito ao reembolso e o valor saem de uma regra em código, não do modelo.
+      Dados pessoais são mascarados antes de chegarem a ele.
+      <a href="/dev-ui/">Interface técnica do ADK (em inglês)</a>
+    </p>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+const APP = "atendimento";
+const CONFIRMACAO = "adk_request_confirmation";
+const SUGESTOES = [
+  "Qual a situação do pedido LBR-1004?",
+  "Quero o reembolso do pedido LBR-1001, chegou atrasado",
+  "Meu pedido LBR-1003 foi extraviado. Tenho direito a quê?",
+  "Até quando posso avisar uma avaria?",
+  "As políticas preveem reembolso em dobro?",
+];
+const SAUDACAO =
+  "Olá! Sou o assistente virtual da LogiBR. Posso consultar um pedido, verificar e abrir " +
+  "um reembolso e tirar dúvidas sobre as políticas da empresa.\n\n" +
+  "Os pedidos de teste vão de LBR-1001 a LBR-1007.";
+
+const conversa = document.getElementById("conversa");
+const formulario = document.getElementById("formulario");
+const campo = document.getElementById("mensagem");
+const botaoEnviar = document.getElementById("enviar");
+const sugestoes = document.getElementById("sugestoes");
+
+// O id do usuário só separa as conversas de quem abre a página; não identifica ninguém.
+const usuario = "visitante-" + Math.random().toString(36).slice(2, 10);
+let sessao = null;
+let ocupado = false;
+let aguardandoConfirmacao = false;
+
+function elemento(tag, classe, texto) {
+  const el = document.createElement(tag);
+  if (classe) el.className = classe;
+  if (texto !== undefined) el.textContent = texto;
+  return el;
+}
+
+function acrescentar(el) {
+  conversa.append(el);
+  el.scrollIntoView({ block: "end" });
+  return el;
+}
+
+// O texto do modelo entra sempre como texto, nunca como HTML. Só o negrito
+// (**assim**) e os marcadores de lista são interpretados.
+function formatar(el, texto) {
+  const linhas = texto.replace(/\n{3,}/g, "\n\n").split("\n");
+  linhas.forEach((linha, i) => {
+    if (i) el.append(document.createElement("br"));
+    for (const trecho of linha.replace(/^\s*[*-]\s+/, "• ").split(/(\*\*[^*]+\*\*)/)) {
+      if (/^\*\*[^*]+\*\*$/.test(trecho)) el.append(elemento("strong", "", trecho.slice(2, -2)));
+      else if (trecho) el.append(trecho);
+    }
+  });
+}
+
+function balao(quem, texto) {
+  const el = elemento("div", "balao " + quem);
+  formatar(el, texto);
+  return acrescentar(el);
+}
+
+function nota(texto, erro) {
+  return acrescentar(elemento("div", erro ? "nota erro" : "nota", texto));
+}
+
+function atualizarControles() {
+  const travado = ocupado || aguardandoConfirmacao;
+  campo.disabled = botaoEnviar.disabled = travado;
+  for (const b of sugestoes.children) b.disabled = travado;
+  campo.placeholder = aguardandoConfirmacao
+    ? "Responda à confirmação acima para continuar"
+    : "Escreva sua mensagem";
+  if (!travado) campo.focus();
+}
+
+async function requisitar(caminho, corpo) {
+  return fetch(caminho, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corpo),
+  });
+}
+
+async function criarSessao() {
+  const r = await requisitar(`/apps/${APP}/users/${usuario}/sessions`, {});
+  if (!r.ok) throw new Error("não foi possível criar a sessão (HTTP " + r.status + ")");
+  sessao = (await r.json()).id;
+}
+
+// Envia uma parte (texto ou resposta de confirmação) e devolve os eventos do agente.
+async function rodar(parte) {
+  if (!sessao) await criarSessao();
+  const corpo = () => ({
+    app_name: APP, user_id: usuario, session_id: sessao,
+    new_message: { role: "user", parts: [parte] },
+  });
+  let r = await requisitar("/run", corpo());
+  if (r.status === 404) {
+    // As sessões ficam na memória do servidor: se ele reiniciou, a conversa sumiu.
+    await criarSessao();
+    nota("O servidor reiniciou e a conversa anterior foi perdida. Comecei uma nova.");
+    if (!parte.text) return [];
+    r = await requisitar("/run", corpo());
+  }
+  if (!r.ok) throw new Error("o servidor respondeu HTTP " + r.status);
+  return r.json();
+}
+
+function mostrar(eventos) {
+  let bastidores = null;
+  let confirmacao = null;
+
+  const registrar = (titulo, nome, dados) => {
+    if (!bastidores) {
+      bastidores = acrescentar(elemento("details", "bastidores"));
+      bastidores.append(elemento("summary", "", "Ferramentas usadas: "));
+      bastidores.nomes = [];
+    }
+    if (!bastidores.nomes.includes(nome)) {
+      bastidores.nomes.push(nome);
+      bastidores.firstChild.textContent = "Ferramentas usadas: " + bastidores.nomes.join(", ");
+    }
+    bastidores.append(elemento("h3", "", titulo + " " + nome));
+    bastidores.append(elemento("pre", "", JSON.stringify(dados ?? {}, null, 2)));
+  };
+
+  for (const evento of eventos) {
+    let texto = "";
+    for (const parte of evento.content?.parts ?? []) {
+      const chamada = parte.functionCall ?? parte.function_call;
+      const retorno = parte.functionResponse ?? parte.function_response;
+      if (chamada) {
+        if (chamada.name === CONFIRMACAO) confirmacao = chamada;
+        else registrar("Chamada:", chamada.name, chamada.args);
+      } else if (retorno) {
+        if (retorno.name !== CONFIRMACAO) registrar("Retorno:", retorno.name, retorno.response);
+      } else if (parte.text && !parte.thought) {
+        texto += parte.text;
+      }
+    }
+    if (texto.trim()) {
+      balao("agente", texto.trim());
+      bastidores = null;
+    }
+  }
+  if (confirmacao) pedirConfirmacao(confirmacao);
+}
+
+// A confirmação é uma resposta estruturada, enviada por estes botões. Escrever
+// "sim" no chat não confirma nada: o servidor só aceita esta resposta.
+function pedirConfirmacao(chamada) {
+  const pergunta = chamada.args?.toolConfirmation?.hint ?? "Confirmar a operação?";
+  const cartao = elemento("div", "confirmacao");
+  cartao.setAttribute("role", "group");
+  cartao.setAttribute("aria-label", "Confirmação");
+  cartao.append(
+    elemento("p", "", pergunta),
+    elemento("small", "", "Nada foi enviado ainda. O reembolso só é aberto se você confirmar.")
+  );
+  const botoes = elemento("div", "botoes");
+  const sim = elemento("button", "principal", "Confirmar");
+  const nao = elemento("button", "secundario", "Cancelar");
+  sim.type = nao.type = "button";
+  botoes.append(sim, nao);
+  cartao.append(botoes);
+
+  const responder = (confirmado) => {
+    botoes.remove();
+    const resultado = cartao.querySelector("small");
+    resultado.textContent = confirmado ? "Você confirmou." : "Você cancelou.";
+    resultado.style.marginBottom = "0";
+    aguardandoConfirmacao = false;
+    enviar({
+      function_response: { id: chamada.id, name: CONFIRMACAO, response: { confirmed: confirmado } },
+    });
+  };
+  sim.addEventListener("click", () => responder(true));
+  nao.addEventListener("click", () => responder(false));
+
+  aguardandoConfirmacao = true;
+  acrescentar(cartao);
+  sim.focus();
+}
+
+async function enviar(parte) {
+  if (ocupado) return;
+  ocupado = true;
+  atualizarControles();
+  if (parte.text) balao("usuario", parte.text);
+  const espera = acrescentar(elemento("div", "balao agente digitando", "Escrevendo…"));
+  try {
+    const eventos = await rodar(parte);
+    espera.remove();
+    mostrar(eventos);
+  } catch (erro) {
+    espera.remove();
+    nota("Não consegui falar com o servidor: " + erro.message + ". Tente de novo.", true);
+  } finally {
+    ocupado = false;
+    atualizarControles();
+  }
+}
+
+function novaConversa() {
+  if (ocupado) return;
+  sessao = null;
+  aguardandoConfirmacao = false;
+  conversa.replaceChildren();
+  balao("agente", SAUDACAO);
+  atualizarControles();
+}
+
+formulario.addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  const texto = campo.value.trim();
+  if (!texto || ocupado || aguardandoConfirmacao) return;
+  campo.value = "";
+  enviar({ text: texto });
+});
+
+document.getElementById("nova").addEventListener("click", novaConversa);
+
+for (const texto of SUGESTOES) {
+  const botao = elemento("button", "", texto);
+  botao.type = "button";
+  botao.addEventListener("click", () => enviar({ text: texto }));
+  sugestoes.append(botao);
+}
+
+novaConversa();
+</script>
+</body>
+</html>

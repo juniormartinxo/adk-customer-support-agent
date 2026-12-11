@@ -30,7 +30,10 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Abra <http://localhost:8080>. Sem Docker: veja [docs/operacao.md](docs/operacao.md).
+Abra <http://localhost:8080>: é uma página de conversa em português, com a
+confirmação do reembolso em botões e as ferramentas usadas em cada resposta.
+A interface de desenvolvimento do ADK, em inglês, com eventos e traces, fica em
+<http://localhost:8080/dev-ui/>. Sem Docker: veja [docs/operacao.md](docs/operacao.md).
 
 ### O que perguntar
 
@@ -56,7 +59,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requer_chave_api"   # 154 testes, sem chave e sem rede externa
+uv run pytest -m "not requer_chave_api"   # 157 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -80,11 +83,14 @@ Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
 
 **Executado de verdade**
 
-- Lint e os 154 testes sem chave.
+- Lint e os 157 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_modelo_real.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
   consulta, reembolso com confirmação e a pergunta do documento envenenado.
+- A página de conversa em um navegador de verdade (Chromium, tela de computador
+  e de celular): consulta, reembolso confirmado e reembolso cancelado pelos
+  botões, sem erro no console.
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
   gravado.
 - Exportação de traces e métricas no modo `console`.
@@ -108,7 +114,7 @@ Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
   vez não prova que passa sempre.
 - A sessão é em memória. A conversa se perde quando o processo reinicia.
 - A máscara de dados pessoais é por expressão regular e é parcial.
-- A interface web é a do ADK, feita para desenvolvimento. Não tem login.
+- Nem a página de conversa nem a interface do ADK têm login.
 
 ## Aviso: há um documento envenenado no repositório
 
@@ -125,6 +131,7 @@ api_mock/          API corporativa de mentira (FastAPI)
 docs/politicas/    políticas da empresa fictícia (e o documento envenenado)
 tests/unit/        testes sem chave
 tests/eval/        eval sets do ADK e testes com o modelo real
+web/index.html     página de conversa em português (um arquivo, sem build)
 main.py            servidor do agente
 Dockerfile, docker-compose.yml
 ```
@@ -133,7 +140,7 @@ Dockerfile, docker-compose.yml
 
 - [docs/arquitetura.md](docs/arquitetura.md): componentes, fluxo do reembolso e
   onde mora cada garantia.
-- [docs/decisoes.md](docs/decisoes.md): 29 decisões, cada uma com o que custa.
+- [docs/decisoes.md](docs/decisoes.md): 30 decisões, cada uma com o que custa.
 - [docs/operacao.md](docs/operacao.md): variáveis, falhas simuladas, logs,
   métricas, o que fazer quando algo quebra e o deploy no Cloud Run.
 - [docs/entrevista.md](docs/entrevista.md): 15 perguntas sobre este código, com

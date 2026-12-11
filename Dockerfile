@@ -20,6 +20,7 @@ COPY main.py ./
 COPY atendimento/ atendimento/
 COPY api_mock/ api_mock/
 COPY docs/politicas/ docs/politicas/
+COPY web/ web/
 
 # Processo sem privilégio de root.
 RUN adduser --disabled-password --gecos "" app

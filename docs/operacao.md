@@ -9,7 +9,9 @@ cp .env.example .env     # preencha GOOGLE_API_KEY e API_TOKEN
 docker compose up --build
 ```
 
-A interface fica em <http://localhost:8080>. O compose lê `.env` e `.env.local`
+A página de conversa, em português, fica em <http://localhost:8080>. A
+interface de desenvolvimento do ADK, em inglês, fica em
+<http://localhost:8080/dev-ui/>. O compose lê `.env` e `.env.local`
 (o segundo vence). A porta só é aberta na própria máquina.
 
 ### Sem Docker
@@ -37,7 +39,7 @@ uv run python main.py         # terminal 2, porta 8080
 | `OTEL_DESTINO` | `nenhum` | `console`, `otlp`, `gcp` ou `nenhum`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | sem padrão | Coletor, quando o destino é `otlp`. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
-| `INTERFACE_WEB` | `true` | `false` serve só a API, sem a interface do ADK. |
+| `INTERFACE_WEB` | `true` | `false` desliga a interface do ADK (`/dev-ui/`). A página em português continua. |
 | `HOST`, `PORT` | `127.0.0.1`, `8080` | Onde o servidor escuta. |
 
 ## Simular falhas da API
@@ -106,7 +108,7 @@ coletor em `OTEL_EXPORTER_OTLP_ENDPOINT`. Com `gcp`, para o Cloud Trace.
 | Tool devolve `configuracao` | Variável obrigatória ausente ou inválida. | O log diz qual. |
 | Tool devolve `busca_indisponivel` | Vertex AI Search sem credencial, sem o extra `gcp` ou fora do ar. | Ver `busca de políticas falhou` no log. |
 | A conversa "esqueceu" tudo | O processo reiniciou; a sessão é em memória. | Esperado. Ver a decisão 5. |
-| A confirmação não aparece | O canal não trata `adk_request_confirmation`. | Usar a interface do ADK ou responder pela API, como em `tests/apoio.py`. |
+| A confirmação não aparece | O canal não trata `adk_request_confirmation`. | Usar a página de conversa ou responder pela API, como em `tests/apoio.py`. |
 
 ## Deploy no Cloud Run
 
@@ -185,7 +187,8 @@ Nenhuma das duas formas abaixo foi executada neste projeto.
 
 Antes de divulgar o endereço:
 
-- A interface do ADK não tem login. Quem tiver o endereço conversa com o agente
+- A página de conversa e a interface do ADK não têm login. Para mostrar só a
+  página, use `INTERFACE_WEB=false`. Quem tiver o endereço conversa com o agente
   e gasta a cota da sua chave do Gemini. No Cloud Run, mantenha
   `--no-allow-unauthenticated` e libere pessoa por pessoa. No túnel, o serviço
   fica aberto a quem tiver o endereço: use só durante a demonstração.
@@ -197,6 +200,8 @@ Antes de divulgar o endereço:
 
 - Sessões em memória: uma instância, sem histórico depois de reiniciar.
 - A API mock guarda os reembolsos em memória.
-- A interface do ADK é de desenvolvimento; não é um canal para cliente final.
+- A página de conversa é uma demonstração: sem login, sem histórico e sem
+  resposta em tempo real (o texto chega inteiro, de uma vez).
+- A interface do ADK é de desenvolvimento e só existe em inglês.
 - Sem limite de requisições por usuário: quem alcança o serviço gasta a cota da
   chave do Gemini.

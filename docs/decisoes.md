@@ -224,3 +224,15 @@ avaliação do ADK fica só no ambiente de desenvolvimento.
 `adk web` funciona, mas usa o log padrão do ADK. `main.py` liga os logs JSON e a
 telemetria antes de subir o mesmo servidor.
 **Custo:** um arquivo a mais para manter em dia com a API do ADK.
+
+### 30. Página de conversa própria, em um arquivo só
+
+A interface que vem com o ADK é de desenvolvimento e só existe em inglês: os
+textos estão fixos no pacote. Para mostrar o agente a quem não é da área,
+`web/index.html` é uma página em português que usa a mesma API (`/run`), mostra a
+confirmação como botões e lista as ferramentas usadas em cada resposta. É HTML,
+CSS e JavaScript sem biblioteca e sem etapa de build. O texto do modelo entra
+como texto, nunca como HTML.
+**Custo:** mais um arquivo para manter em dia com o formato dos eventos do ADK;
+a resposta chega inteira, sem streaming; e a página só tem teste automático de
+que é servida. A conversa em si foi conferida à mão, em um navegador.

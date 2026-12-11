@@ -1,4 +1,4 @@
-"""Servidor do agente: API do ADK e interface web, com logs JSON e OpenTelemetry.
+"""Servidor do agente: API do ADK e página de conversa, com logs JSON e OpenTelemetry.
 
 Local:      uv run python main.py        (http://127.0.0.1:8080)
 Contêiner:  docker compose up --build
@@ -24,6 +24,7 @@ from fastapi import FastAPI  # noqa: E402
 from google.adk.cli.fast_api import get_fast_api_app  # noqa: E402
 
 from atendimento.observabilidade import configurar_logs, configurar_telemetria  # noqa: E402
+from atendimento.pagina import servir_pagina  # noqa: E402
 
 
 def criar_app() -> FastAPI:
@@ -38,8 +39,11 @@ def criar_app() -> FastAPI:
         # é perder as conversas quando o processo reinicia.
         session_service_uri="memory://",
         use_local_storage=False,
+        # A interface de desenvolvimento do ADK, em inglês, fica em /dev-ui/.
         web=os.environ.get("INTERFACE_WEB", "true").strip().lower() == "true",
     )
+    # A página de conversa em português, na raiz.
+    servir_pagina(app)
     # De novo depois do app, para valer sobre handlers que o ADK tenha criado.
     configurar_logs()
     return app

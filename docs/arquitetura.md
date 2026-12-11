@@ -25,6 +25,8 @@ o que é enviado à API.
 | Arquivo | Responsabilidade |
 |---|---|
 | `main.py` | Sobe o servidor do ADK com logs JSON e OpenTelemetry. |
+| `web/index.html` | Página de conversa em português. Fala com a API do ADK e mostra a confirmação em botões. |
+| `atendimento/pagina.py` | Serve a página na raiz do servidor. |
 | `atendimento/agent.py` | Instrução do agente, lista de tools, callbacks, prazo e retry da chamada ao modelo. |
 | `atendimento/tools.py` | As quatro tools. Valida entrada, chama regra e API, converte erro em resposta estruturada. |
 | `atendimento/regras.py` | Elegibilidade e valor do reembolso. Python puro, sem rede e sem relógio. |
