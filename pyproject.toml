@@ -13,6 +13,10 @@ dependencies = [
     "uvicorn==0.56.0",
 ]
 
+[project.optional-dependencies]
+# Só para rodar em Google Cloud: Vertex AI Search, Cloud Trace e Cloud Monitoring.
+gcp = ["google-adk[gcp]==2.16.1"]
+
 [tool.uv]
 package = false
 

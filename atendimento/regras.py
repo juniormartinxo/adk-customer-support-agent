@@ -106,7 +106,7 @@ def avaliar_reembolso(pedido: Pedido, hoje: date) -> Elegibilidade:
             Regra.EXTRAVIO,
             pedido.valor_frete + declarado,
             "Pedido extraviado: devolve o frete e o valor declarado, "
-            f"este limitado a R$ {TETO_VALOR_DECLARADO}.",
+            f"este limitado a {formatar_reais(TETO_VALOR_DECLARADO)}.",
         )
 
     if pedido.status is Status.ENTREGUE:
@@ -153,7 +153,7 @@ def _avaliar_entregue(pedido: Pedido, hoje: date) -> Elegibilidade:
                 min(pedido.valor_declarado, TETO_VALOR_DECLARADO),
                 f"Avaria informada {dias_ate_aviso} dias após a entrega "
                 f"(limite: {JANELA_AVARIA_DIAS}): devolve o valor declarado, "
-                f"limitado a R$ {TETO_VALOR_DECLARADO}.",
+                f"limitado a {formatar_reais(TETO_VALOR_DECLARADO)}.",
             )
 
     atraso = (entrega - pedido.prazo_entrega).days
@@ -171,6 +171,12 @@ def _avaliar_entregue(pedido: Pedido, hoje: date) -> Elegibilidade:
         f"{ATRASO_MINIMO_DIAS} dias e sem avaria informada em até "
         f"{JANELA_AVARIA_DIAS} dias.",
     )
+
+
+def formatar_reais(valor: Decimal) -> str:
+    """89.9 -> 'R$ 89,90'; 5120 -> 'R$ 5.120,00'. O modelo repete, não formata."""
+    inteiro, centavos = f"{valor.quantize(_CENTAVO):,.2f}".split(".")
+    return f"R$ {inteiro.replace(',', '.')},{centavos}"
 
 
 def _conceder(regra: Regra, valor: Decimal, explicacao: str) -> Elegibilidade:

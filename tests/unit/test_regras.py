@@ -10,6 +10,7 @@ from atendimento.regras import (
     Regra,
     Status,
     avaliar_reembolso,
+    formatar_reais,
 )
 
 HOJE = date(2026, 12, 11)
@@ -228,3 +229,16 @@ def test_de_api_recusa_payload_sem_campo_obrigatorio():
 
     with pytest.raises(PedidoInvalido):
         Pedido.de_api(incompleto)
+
+
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [
+        ("89.9", "R$ 89,90"),
+        ("5120", "R$ 5.120,00"),
+        ("0.5", "R$ 0,50"),
+        ("1234567.891", "R$ 1.234.567,89"),
+    ],
+)
+def test_formata_valor_em_reais(valor, esperado):
+    assert formatar_reais(Decimal(valor)) == esperado

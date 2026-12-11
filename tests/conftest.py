@@ -2,8 +2,12 @@ import io
 import json
 import logging
 import os
+import threading
+import time
 
+import httpx
 import pytest
+import uvicorn
 from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
@@ -11,6 +15,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from api_mock.main import criar_app
 from atendimento.observabilidade import FormatadorJson
 
 # Os provedores globais do OpenTelemetry só podem ser definidos uma vez por
@@ -75,3 +80,55 @@ def logs_json():
     finally:
         raiz.removeHandler(handler)
         raiz.setLevel(nivel_anterior)
+
+
+class ApiMockNoAr:
+    """A API mock de verdade, em uma porta local, para os testes do agente."""
+
+    TOKEN = "token-de-teste"
+
+    def __init__(self, url: str):
+        self.url = url
+
+    def pedido(self, pedido_id: str) -> dict:
+        resposta = httpx.get(
+            f"{self.url}/pedidos/{pedido_id}",
+            headers={"Authorization": f"Bearer {self.TOKEN}"},
+            timeout=5,
+        )
+        return resposta.json()
+
+
+@pytest.fixture
+def api_mock(monkeypatch):
+    """Sobe a API mock com uvicorn em uma thread e aponta o agente para ela."""
+    for nome in ("MOCK_TAXA_5XX", "MOCK_TAXA_429", "MOCK_TAXA_TIMEOUT", "POLITICAS_BACKEND"):
+        monkeypatch.delenv(nome, raising=False)
+
+    servidor = uvicorn.Server(
+        uvicorn.Config(
+            criar_app(token=ApiMockNoAr.TOKEN),
+            host="127.0.0.1",
+            port=0,
+            log_config=None,
+            access_log=False,
+        )
+    )
+    thread = threading.Thread(target=servidor.run, daemon=True)
+    thread.start()
+    limite = time.monotonic() + 10
+    while not servidor.started:
+        if time.monotonic() > limite:
+            raise RuntimeError("a API mock não subiu em 10 segundos")
+        time.sleep(0.01)
+    porta = servidor.servers[0].sockets[0].getsockname()[1]
+
+    api = ApiMockNoAr(f"http://127.0.0.1:{porta}")
+    monkeypatch.setenv("API_BASE_URL", api.url)
+    monkeypatch.setenv("API_TOKEN", api.TOKEN)
+    monkeypatch.setenv("API_MAX_TENTATIVAS", "2")
+    try:
+        yield api
+    finally:
+        servidor.should_exit = True
+        thread.join(timeout=5)

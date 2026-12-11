@@ -1,6 +1,6 @@
 import pytest
 
-from atendimento.config import ErroDeConfiguracao, carregar_config
+from atendimento.config import ErroDeConfiguracao, carregar_config, modelo_configurado
 
 
 def test_valores_padrao_com_o_minimo():
@@ -24,7 +24,7 @@ def test_token_nao_aparece_no_repr():
 
 
 def test_backend_vertex_exige_serving_config():
-    with pytest.raises(ErroDeConfiguracao, match="VERTEX_SEARCH_SERVING_CONFIG"):
+    with pytest.raises(ErroDeConfiguracao, match="VERTEX_SEARCH_DATASTORE"):
         carregar_config({"API_TOKEN": "t", "POLITICAS_BACKEND": "vertex"})
 
 
@@ -37,3 +37,13 @@ def test_backend_desconhecido_e_recusado():
 def test_timeout_invalido_e_recusado(valor):
     with pytest.raises(ErroDeConfiguracao, match="API_TIMEOUT_S"):
         carregar_config({"API_TOKEN": "t", "API_TIMEOUT_S": valor})
+
+
+def test_modelo_vem_do_ambiente_ou_do_padrao():
+    assert modelo_configurado({"MODELO": "gemini-x"}) == "gemini-x"
+    assert modelo_configurado({"MODELO": " "}) == "gemini-flash-latest"
+    assert modelo_configurado({}) == "gemini-flash-latest"
+
+
+def test_pasta_de_politicas_padrao_existe_no_repositorio():
+    assert carregar_config({"API_TOKEN": "t"}).politicas_dir.name == "politicas"

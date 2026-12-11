@@ -31,6 +31,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from atendimento.observabilidade import CABECALHO_CORRELATION_ID, conversa
+from atendimento.relogio import hoje as hoje_no_brasil
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +156,7 @@ def _taxa(nome: str) -> float:
         return 0.0
 
 
-def criar_app(token: str | None = None, hoje: Callable[[], date] = date.today) -> FastAPI:
+def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasil) -> FastAPI:
     token = token or os.environ.get("API_TOKEN", "")
     if not token:
         raise RuntimeError("Defina API_TOKEN para subir a API mock")

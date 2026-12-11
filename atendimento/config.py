@@ -9,8 +9,11 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
 BACKENDS_DE_POLITICAS = ("local", "vertex")
+PASTA_DE_POLITICAS = Path(__file__).resolve().parent.parent / "docs" / "politicas"
+MODELO_PADRAO = "gemini-flash-latest"
 
 
 class ErroDeConfiguracao(RuntimeError):
@@ -24,9 +27,9 @@ class Config:
     api_token: str = field(repr=False)
     api_timeout_s: float
     api_max_tentativas: int
-    modelo: str
     politicas_backend: str
-    vertex_serving_config: str | None
+    politicas_dir: Path
+    vertex_datastore: str | None
 
 
 def _numero(env: Mapping[str, str], nome: str, padrao: str, tipo: type) -> float | int:
@@ -54,16 +57,23 @@ def carregar_config(env: Mapping[str, str] | None = None) -> Config:
             f"POLITICAS_BACKEND deve ser um de {BACKENDS_DE_POLITICAS}, veio {backend!r}"
         )
 
-    serving_config = env.get("VERTEX_SEARCH_SERVING_CONFIG", "").strip() or None
-    if backend == "vertex" and serving_config is None:
-        raise ErroDeConfiguracao("POLITICAS_BACKEND=vertex exige VERTEX_SEARCH_SERVING_CONFIG")
+    datastore = env.get("VERTEX_SEARCH_DATASTORE", "").strip() or None
+    if backend == "vertex" and datastore is None:
+        raise ErroDeConfiguracao("POLITICAS_BACKEND=vertex exige VERTEX_SEARCH_DATASTORE")
 
     return Config(
         api_base_url=env.get("API_BASE_URL", "http://localhost:8001").rstrip("/"),
         api_token=token,
         api_timeout_s=_numero(env, "API_TIMEOUT_S", "5", float),
         api_max_tentativas=_numero(env, "API_MAX_TENTATIVAS", "3", int),
-        modelo=env.get("MODELO", "gemini-flash-latest"),
         politicas_backend=backend,
-        vertex_serving_config=serving_config,
+        politicas_dir=Path(env.get("POLITICAS_DIR") or PASTA_DE_POLITICAS),
+        vertex_datastore=datastore,
     )
+
+
+def modelo_configurado(env: Mapping[str, str] | None = None) -> str:
+    """Nome do modelo. Fica fora de Config porque é lido no import do agente,
+    quando o token da API ainda pode não existir (por exemplo, nos testes)."""
+    env = os.environ if env is None else env
+    return env.get("MODELO", "").strip() or MODELO_PADRAO
