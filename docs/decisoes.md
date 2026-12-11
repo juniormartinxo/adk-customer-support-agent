@@ -297,6 +297,6 @@ pelo modelo no idioma do atendimento: comentários, documentação, a instruçã
 agente, os documentos de política, as explicações da regra, os critérios dos
 evals e o texto da página.
 **Custo:** quem lê o código convive com dois idiomas, e a instrução em português
-cita tools e campos em inglês (`open_refund`, `formatted_amount`). A troca dos
-nomes das tools foi conferida só com o modelo roteirizado dos testes; os evals
-com o modelo real precisam ser rodados de novo para confirmar a trajetória.
+cita tools e campos em inglês (`open_refund`, `formatted_amount`). Depois da
+troca, os evals e os testes com o modelo real passaram uma vez; como eles não
+são determinísticos, isso não garante que passem sempre.
