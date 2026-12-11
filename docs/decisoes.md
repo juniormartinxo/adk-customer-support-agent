@@ -263,3 +263,27 @@ nenhuma conversa chegava ao Cloud Trace. O serviço roda com
 **Custo:** com tráfego real, gravar 100% dos traces custa caro e não traz mais
 informação do que uma amostra. Em produção, o valor seria uma taxa
 (`parentbased_traceidratio`).
+
+### 33. Domínio próprio por um Worker do Cloudflare
+
+O Cloud Run não oferece mapeamento de domínio em `southamerica-east1`. As
+alternativas eram mover o serviço para uma região dos Estados Unidos ou pôr um
+balanceador de carga do Google na frente, que tem custo fixo e fica fora do
+limite de gastos. Como o DNS do domínio já estava no Cloudflare, um Worker de
+poucas linhas repete a requisição para o endereço `run.app`
+(`infra/cloudflare/worker.js`). Ele não autentica: a senha continua no servidor.
+**Custo:** mais um fornecedor no caminho de toda requisição, que enxerga o
+tráfego (incluindo o cabeçalho com a senha), e o Cloud Run deixa de ver o IP do
+visitante. O Worker repassa o IP em um cabeçalho, que o servidor registra sem
+poder conferir, porque o endereço `run.app` continua acessível direto.
+
+### 34. Dados da API mock separados por conversa, só na demonstração
+
+Com o estado compartilhado, o primeiro visitante que abrisse o reembolso do
+pedido de exemplo deixava todos os seguintes sem o exemplo. Com
+`MOCK_DADOS_POR_CONVERSA=true`, a API mock guarda uma cópia dos reembolsos por
+id de conversa, o mesmo id que já ia no cabeçalho de correlação. O padrão
+continua sendo um estado só, e é nele que rodam os testes de idempotência.
+**Custo:** a API mock passa a fazer algo que uma API real nunca faria, usar o
+id de correlação para decidir o que responder. Fica atrás de uma variável, e o
+limite de 500 conversas evita que a memória cresça sem fim.

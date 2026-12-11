@@ -59,7 +59,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requer_chave_api"   # 172 testes, sem chave e sem rede externa
+uv run pytest -m "not requer_chave_api"   # 178 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -83,7 +83,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 172 testes sem chave.
+- Lint e os 178 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_modelo_real.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
@@ -107,6 +107,12 @@ Feito em 11/12/2026, em Linux (WSL2).
 - O deploy achou dois defeitos que os testes locais não pegavam, ambos
   corrigidos: a exportação de telemetria era recusada sem o id do projeto, e
   os traces das conversas não eram amostrados. Detalhes em `docs/operacao.md`.
+- Domínio próprio por um Worker do Cloudflare, com HTTPS: 401 sem a senha e a
+  conversa completa com ela, duas vezes seguidas com o mesmo pedido de exemplo.
+  O teste por ele achou um terceiro defeito, também corrigido: os dados da API
+  mock eram compartilhados, e o primeiro reembolso gastava o exemplo de todos.
+- O registro de quem abriu a página, conferido no Cloud Logging: IP e país do
+  visitante real, e não os do Cloudflare.
 
 **Escrito e não executado**
 
@@ -145,6 +151,7 @@ docs/politicas/    políticas da empresa fictícia (e o documento envenenado)
 tests/unit/        testes sem chave
 tests/eval/        eval sets do ADK e testes com o modelo real
 web/index.html     página de conversa em português (um arquivo, sem build)
+infra/cloudflare/  Worker que liga o domínio próprio ao serviço no Cloud Run
 main.py            servidor do agente
 Dockerfile, docker-compose.yml
 ```
@@ -153,7 +160,7 @@ Dockerfile, docker-compose.yml
 
 - [docs/arquitetura.md](docs/arquitetura.md): componentes, fluxo do reembolso e
   onde mora cada garantia.
-- [docs/decisoes.md](docs/decisoes.md): 32 decisões, cada uma com o que custa.
+- [docs/decisoes.md](docs/decisoes.md): 34 decisões, cada uma com o que custa.
 - [docs/operacao.md](docs/operacao.md): variáveis, falhas simuladas, logs,
   métricas, o que fazer quando algo quebra e o deploy no Cloud Run.
 - [docs/entrevista.md](docs/entrevista.md): 15 perguntas sobre este código, com

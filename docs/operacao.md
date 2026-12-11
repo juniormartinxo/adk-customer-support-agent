@@ -55,6 +55,12 @@ As taxas são frações de 0 a 1, lidas a cada requisição pela API mock.
 | `MOCK_TAXA_TIMEOUT=0.2` | 20% são processadas e a resposta é segurada. |
 | `MOCK_ATRASO_TIMEOUT_S=10` | Quanto tempo a resposta é segurada. |
 
+Uma variável da API mock não simula falha e serve à demonstração pública:
+
+| Variável | Efeito |
+|---|---|
+| `MOCK_DADOS_POR_CONVERSA=true` | Cada conversa enxerga a própria cópia dos pedidos. O reembolso que um visitante abre não muda o exemplo do visitante seguinte. Sem ela, o estado é um só, como em um banco de verdade. |
+
 No compose, defina a variável no `.env` e recrie o serviço:
 `docker compose up -d --force-recreate api-mock`.
 
@@ -155,6 +161,7 @@ gcloud builds submit --region $REGIAO --tag $IMAGEM .
 gcloud run deploy logibr-api-mock --image $IMAGEM --region $REGIAO \
   --service-account $CONTA --command python --args=-m,api_mock \
   --set-secrets API_TOKEN=API_TOKEN:latest \
+  --set-env-vars MOCK_DADOS_POR_CONVERSA=true \
   --allow-unauthenticated --max-instances 1 --memory 512Mi
 export API_URL=$(gcloud run services describe logibr-api-mock --region $REGIAO --format 'value(status.url)')
 
@@ -195,8 +202,41 @@ token. Uma API corporativa real ficaria em rede privada.
 - **`/healthz` responde 404 no endereço público.** O Cloud Run reserva esse
   caminho. O healthcheck do compose continua usando-o localmente.
 - **Os dados da API mock zeram quando o serviço dorme.** Depois de alguns
-  minutos sem acesso a instância é desligada, e os reembolsos abertos somem. Para
-  uma demonstração isso ajuda: os pedidos voltam ao estado inicial.
+  minutos sem acesso a instância é desligada, e os reembolsos abertos somem.
+- **Com os dados compartilhados, o primeiro visitante gastava o exemplo.** O
+  pedido LBR-1001 só pode ser reembolsado uma vez, então quem chegasse depois
+  via "já reembolsado" no lugar da confirmação. O teste pelo subdomínio falhou
+  exatamente assim. Por isso a API mock da demonstração roda com
+  `MOCK_DADOS_POR_CONVERSA=true` (decisão 34).
+
+### Domínio próprio
+
+O mapeamento de domínio do Cloud Run não existe em `southamerica-east1`, e o
+balanceador de carga do Google tem custo fixo mensal. O domínio próprio sai por
+um Worker do Cloudflare, que só repete a requisição para o endereço `run.app`
+(`infra/cloudflare/worker.js`). Exige que o DNS do domínio esteja no Cloudflare.
+
+```bash
+cd infra/cloudflare
+npx wrangler login      # abre o navegador; uma vez por máquina
+npx wrangler deploy     # publica o Worker e cria o registro DNS e o certificado
+```
+
+O endereço e o destino ficam em `infra/cloudflare/wrangler.toml` (`pattern` e
+`ORIGEM`). Conferido pelo domínio próprio: 401 sem a senha, o pedido de senha
+do navegador chega intacto, e a conversa completa funciona com ela.
+
+- **A senha continua sendo conferida pelo servidor do agente.** O Worker não
+  autentica ninguém nem guarda nada. O endereço `run.app` continua respondendo,
+  atrás da mesma senha.
+- **O Cloud Run passa a ver o IP do Cloudflare, não o do visitante.** O Worker
+  repassa o IP e o país em dois cabeçalhos, e o servidor os registra ao abrir a
+  página (ver "Ver quem acessou").
+- **O Cloudflare injetava um script de estatística na página**, bloqueado pelo
+  navegador e visível como erro no console. A página agora responde com
+  `Cache-Control: no-transform`, e o script deixou de ser injetado.
+- **Para desfazer:** `npx wrangler delete` na mesma pasta apaga o Worker e o
+  registro do subdomínio.
 
 ### Limite de gastos
 
@@ -224,8 +264,23 @@ curl -s -X POST "https://billingbudgets.googleapis.com/v1/$CONTA_FAT/budgets" \
 
 ### Ver quem acessou
 
-O Cloud Run registra cada requisição: horário, IP, navegador, caminho e status.
-Tentativas sem senha aparecem com status 401.
+O servidor grava uma linha de log a cada vez que alguém abre a página com a
+senha certa, com o IP, o país e o navegador do visitante:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision"
+  AND resource.labels.service_name="atendimento" AND jsonPayload.message="página aberta"' \
+  --freshness=7d --limit=200 \
+  --format='table(timestamp.date("%d/%m %H:%M", tz="America/Sao_Paulo"), jsonPayload.visitante_ip, jsonPayload.visitante_pais, jsonPayload.navegador)'
+```
+
+O IP e o país vêm de cabeçalhos que o Worker do Cloudflare acrescenta. Quem
+chama o endereço `run.app` direto pode escrever o que quiser neles: o registro
+serve para saber se e de onde acessaram, não como prova.
+
+Para ver também as tentativas sem senha (status 401), use o registro de
+requisições do próprio Cloud Run. Pelo domínio próprio, o IP dessa lista é o do
+Cloudflare:
 
 ```bash
 gcloud logging read 'resource.type="cloud_run_revision"
@@ -255,7 +310,8 @@ gcloud run services delete logibr-api-mock --region $REGIAO
 ```
 
 O limite de gastos fica na conta de faturamento e é apagado em
-Faturamento → Orçamentos e alertas.
+Faturamento → Orçamentos e alertas. O Worker e o subdomínio ficam no Cloudflare:
+`npx wrangler delete` em `infra/cloudflare`.
 
 ### Variações não executadas
 
@@ -284,7 +340,10 @@ Faturamento → Orçamentos e alertas.
 ## Limites conhecidos
 
 - Sessões em memória: uma instância, sem histórico depois de reiniciar.
-- A API mock guarda os reembolsos em memória.
+- A API mock guarda os reembolsos em memória. Com os dados por conversa, guarda
+  no máximo 500 conversas e descarta as mais antigas.
+- O IP do visitante passa a ser um dado pessoal gravado no log, pelo prazo de
+  retenção do Cloud Logging (30 dias por padrão).
 - A página de conversa é uma demonstração: sem login, sem histórico e sem
   resposta em tempo real (o texto chega inteiro, de uma vez).
 - A interface do ADK é de desenvolvimento e só existe em inglês.

@@ -155,3 +155,45 @@ def test_healthz_fica_fora_das_falhas_simuladas(api, monkeypatch):
     monkeypatch.setenv("MOCK_TAXA_5XX", "1")
 
     assert api.get("/healthz").status_code == 200
+
+
+# --- dados separados por conversa (demonstração pública) ---------------------
+
+CONVERSA_A = AUTH | {"X-Correlation-ID": "conversa-a"}
+CONVERSA_B = AUTH | {"X-Correlation-ID": "conversa-b"}
+
+
+def test_por_padrao_o_reembolso_de_uma_conversa_vale_para_todas(api):
+    api.post("/reembolsos", json=reembolso(), headers=CONVERSA_A | {"Idempotency-Key": "k1"})
+
+    assert api.get("/pedidos/LBR-1001", headers=CONVERSA_B).json()["reembolso_id"] == "RMB-0002"
+
+
+def test_com_dados_por_conversa_cada_conversa_ve_a_propria_copia(api, monkeypatch):
+    monkeypatch.setenv("MOCK_DADOS_POR_CONVERSA", "true")
+
+    api.post("/reembolsos", json=reembolso(), headers=CONVERSA_A | {"Idempotency-Key": "k1"})
+
+    # Na mesma conversa o reembolso continua lá, e um segundo é recusado.
+    assert api.get("/pedidos/LBR-1001", headers=CONVERSA_A).json()["reembolso_id"] == "RMB-0002"
+    segundo = api.post(
+        "/reembolsos", json=reembolso(), headers=CONVERSA_A | {"Idempotency-Key": "k2"}
+    )
+    assert segundo.status_code == 409
+
+    # Outra conversa começa do estado inicial.
+    assert api.get("/pedidos/LBR-1001", headers=CONVERSA_B).json()["reembolso_id"] is None
+    novo = api.post("/reembolsos", json=reembolso(), headers=CONVERSA_B | {"Idempotency-Key": "k3"})
+    assert novo.status_code == 201
+
+
+def test_a_api_guarda_um_numero_limitado_de_conversas(api, monkeypatch):
+    monkeypatch.setenv("MOCK_DADOS_POR_CONVERSA", "true")
+    monkeypatch.setattr("api_mock.main.LIMITE_DE_CONVERSAS", 2)
+    api.post("/reembolsos", json=reembolso(), headers=CONVERSA_A | {"Idempotency-Key": "k1"})
+
+    for outra in ("conversa-b", "conversa-c"):
+        api.get("/pedidos/LBR-1001", headers=AUTH | {"X-Correlation-ID": outra})
+
+    # A conversa mais antiga foi descartada: volta ao estado inicial.
+    assert api.get("/pedidos/LBR-1001", headers=CONVERSA_A).json()["reembolso_id"] is None

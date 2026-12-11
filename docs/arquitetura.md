@@ -26,7 +26,7 @@ o que é enviado à API.
 |---|---|
 | `main.py` | Sobe o servidor do ADK com logs JSON e OpenTelemetry. |
 | `web/index.html` | Página de conversa em português. Fala com a API do ADK e mostra a confirmação em botões. |
-| `atendimento/pagina.py` | Serve a página na raiz do servidor. |
+| `atendimento/pagina.py` | Serve a página na raiz do servidor e registra no log quem a abriu. |
 | `atendimento/acesso.py` | Senha de acesso (HTTP Basic) na frente de todas as rotas, para quando o serviço fica na internet. |
 | `atendimento/agent.py` | Instrução do agente, lista de tools, callbacks, prazo e retry da chamada ao modelo. |
 | `atendimento/tools.py` | As quatro tools. Valida entrada, chama regra e API, converte erro em resposta estruturada. |
@@ -38,6 +38,7 @@ o que é enviado à API.
 | `atendimento/observabilidade.py` | Formatador de log JSON, correlation id, métricas próprias e configuração do OTel. |
 | `atendimento/config.py` | Leitura das variáveis de ambiente. |
 | `api_mock/main.py` | API de pedidos e reembolsos em memória, com bearer token, idempotência e falhas simuladas. |
+| `infra/cloudflare/worker.js` | Liga o domínio próprio ao serviço no Cloud Run. Só repete a requisição; não autentica. |
 
 ## Fluxo de um reembolso
 

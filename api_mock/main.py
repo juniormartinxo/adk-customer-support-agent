@@ -21,7 +21,9 @@ import os
 import random
 import secrets
 import time
+from collections import OrderedDict
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated, Any
@@ -156,14 +158,41 @@ def _taxa(nome: str) -> float:
         return 0.0
 
 
+# Quantas conversas a API guarda quando os dados são separados por conversa.
+LIMITE_DE_CONVERSAS = 500
+
+
+@dataclass
+class _Estado:
+    reembolsos_por_chave: dict[str, dict[str, Any]] = field(default_factory=dict)
+    reembolso_por_pedido: dict[str, str] = field(default_factory=dict)
+
+
 def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasil) -> FastAPI:
     token = token or os.environ.get("API_TOKEN", "")
     if not token:
         raise RuntimeError("Defina API_TOKEN para subir a API mock")
 
     app = FastAPI(title="LogiBR API (mock)")
-    reembolsos_por_chave: dict[str, dict[str, Any]] = {}
-    reembolso_por_pedido: dict[str, str] = {}
+    estados: OrderedDict[str, _Estado] = OrderedDict()
+
+    def estado_da_requisicao(request: Request) -> _Estado:
+        # Por padrão o estado é um só, como em um banco de verdade. Com
+        # MOCK_DADOS_POR_CONVERSA=true, cada conversa enxerga a própria cópia
+        # dos pedidos: em uma demonstração pública, o reembolso que um visitante
+        # abre não muda o exemplo do visitante seguinte.
+        chave = ""
+        if os.environ.get("MOCK_DADOS_POR_CONVERSA", "").strip().lower() == "true":
+            chave = (request.headers.get(CABECALHO_CORRELATION_ID) or "")[:64]
+        if chave not in estados:
+            estados[chave] = _Estado()
+            while len(estados) > LIMITE_DE_CONVERSAS:
+                estados.popitem(last=False)
+        return estados[chave]
+
+    # Como valor padrão, e não em Annotated: com as anotações adiadas deste
+    # módulo, o FastAPI não enxergaria uma função local dentro da anotação.
+    estado_injetado = Depends(estado_da_requisicao)
 
     def exigir_token(authorization: Annotated[str | None, Header()] = None) -> None:
         esquema, _, recebido = (authorization or "").partition(" ")
@@ -177,12 +206,12 @@ def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasi
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    def buscar_pedido(pedido_id: str) -> dict[str, Any]:
+    def buscar_pedido(pedido_id: str, estado: _Estado) -> dict[str, Any]:
         pedido = pedidos_semente(hoje()).get(pedido_id)
         if pedido is None:
             raise HTTPException(status_code=404, detail="pedido não encontrado")
-        if pedido_id in reembolso_por_pedido:
-            pedido["reembolso_id"] = reembolso_por_pedido[pedido_id]
+        if pedido_id in estado.reembolso_por_pedido:
+            pedido["reembolso_id"] = estado.reembolso_por_pedido[pedido_id]
         return pedido
 
     @app.middleware("http")
@@ -235,20 +264,21 @@ def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasi
         return {"status": "ok"}
 
     @app.get("/pedidos/{pedido_id}", dependencies=[Depends(exigir_token)])
-    def consultar_pedido(pedido_id: str) -> dict[str, Any]:
-        return buscar_pedido(pedido_id)
+    def consultar_pedido(pedido_id: str, estado: _Estado = estado_injetado) -> dict[str, Any]:
+        return buscar_pedido(pedido_id, estado)
 
     @app.post("/reembolsos", status_code=201, dependencies=[Depends(exigir_token)])
     def abrir_reembolso(
         entrada: ReembolsoEntrada,
         response: Response,
         idempotency_key: Annotated[str | None, Header()] = None,
+        estado: _Estado = estado_injetado,
     ) -> dict[str, Any]:
         if not idempotency_key:
             raise HTTPException(status_code=400, detail="cabeçalho Idempotency-Key obrigatório")
 
         pedido_enviado = entrada.model_dump(mode="json")
-        anterior = reembolsos_por_chave.get(idempotency_key)
+        anterior = estado.reembolsos_por_chave.get(idempotency_key)
         if anterior is not None:
             if anterior["pedido_enviado"] != pedido_enviado:
                 raise HTTPException(
@@ -260,7 +290,7 @@ def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasi
             response.headers["Idempotent-Replay"] = "true"
             return anterior["reembolso"]
 
-        pedido = buscar_pedido(entrada.pedido_id)
+        pedido = buscar_pedido(entrada.pedido_id, estado)
         if pedido["reembolso_id"]:
             raise HTTPException(
                 status_code=409,
@@ -268,17 +298,17 @@ def criar_app(token: str | None = None, hoje: Callable[[], date] = hoje_no_brasi
             )
 
         reembolso = {
-            "reembolso_id": f"RMB-{len(reembolsos_por_chave) + 2:04d}",
+            "reembolso_id": f"RMB-{len(estado.reembolsos_por_chave) + 2:04d}",
             "pedido_id": entrada.pedido_id,
             "valor": pedido_enviado["valor"],
             "motivo": entrada.motivo,
             "status": "aberto",
         }
-        reembolsos_por_chave[idempotency_key] = {
+        estado.reembolsos_por_chave[idempotency_key] = {
             "pedido_enviado": pedido_enviado,
             "reembolso": reembolso,
         }
-        reembolso_por_pedido[entrada.pedido_id] = reembolso["reembolso_id"]
+        estado.reembolso_por_pedido[entrada.pedido_id] = reembolso["reembolso_id"]
         return reembolso
 
     return app

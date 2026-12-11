@@ -31,7 +31,7 @@ com sessão em banco.
 O cliente HTTP trata como falha transitória e repete o POST com a mesma chave de
 idempotência (`atendimento/cliente_api.py:139`). A API
 reconhece a chave e devolve o reembolso já gravado
-(`api_mock/main.py:251`). A chave é derivada da conversa
+(`api_mock/main.py:281`). A chave é derivada da conversa
 e do pedido (`atendimento/tools.py:116`), então uma segunda chamada da
 tool também cai no mesmo reembolso. O teste que simula a resposta perdida é
 `tests/unit/test_cliente_api.py:263`.
@@ -104,7 +104,7 @@ vez de usar um valor padrão (`atendimento/config.py:56`), e o
 token fica fora do `repr` do objeto (`atendimento/config.py:31`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
-tempo constante (`api_mock/main.py:171`), e a senha de acesso ao
+tempo constante (`api_mock/main.py:200`), e a senha de acesso ao
 servidor segue as mesmas regras (`atendimento/acesso.py:58`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
@@ -114,7 +114,7 @@ Pelo correlation id, que é o id da sessão. Cada tool o coloca em uma
 formatador de log lê dali (`atendimento/observabilidade.py:85`) e o
 cliente HTTP manda no cabeçalho `X-Correlation-ID`
 (`atendimento/cliente_api.py:192`). A API loga com o id recebido
-(`api_mock/main.py:220`). O teste é
+(`api_mock/main.py:249`). O teste é
 `tests/unit/test_agente.py:244`.
 
 ## 12. Que métricas existem? Por que você não mediu a latência das tools?
