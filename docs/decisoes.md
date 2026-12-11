@@ -418,3 +418,20 @@ instância (o serviço roda com no máximo uma). Passar de 8 chamadas numa
 mensagem dá erro 500, e não uma resposta educada. Em produção, o limite seria
 por cliente autenticado, e o limite por IP ficaria na borda (Cloudflare ou
 Cloud Armor).
+
+### 43. Cabeçalhos de segurança, com a CSP pelo hash do conteúdo
+
+A página não mandava nenhum cabeçalho de segurança. Agora manda uma
+`Content-Security-Policy` que libera o script e o estilo da página pelo hash
+SHA-256 do conteúdo, sem `unsafe-inline`; só deixa a página falar com o próprio
+servidor (`connect-src 'self'`); e a impede de ser aberta dentro de outro site
+(`frame-ancestors 'none'` e `X-Frame-Options: DENY`), o que fecha o caminho de
+enquadrar a página para induzir um clique em Confirmar. Vão junto `nosniff`,
+`Referrer-Policy: no-referrer` e HSTS. O hash é calculado quando o servidor
+sobe, a partir do próprio arquivo, então editar a página não exige mexer na
+política. O risco que a CSP cobre já era baixo, porque o texto do modelo entra
+como texto, nunca como HTML (decisão 30): ela é a segunda barreira.
+**Custo:** a página precisa continuar com um único `<script>` e um único
+`<style>`, sem atributos `style=` nem `on…=`; qualquer recurso externo novo
+exige mudar a política. Os cabeçalhos estão só na página, não nas respostas
+JSON da API.

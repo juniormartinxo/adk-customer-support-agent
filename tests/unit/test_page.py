@@ -85,3 +85,55 @@ def test_page_asks_intermediaries_not_to_transform_it():
     serve_page(app)
 
     assert "no-transform" in TestClient(app).get("/").headers["cache-control"]
+
+
+def inline(tag: str) -> str:
+    from support_agent.page import PAGE
+
+    html = PAGE.read_text(encoding="utf-8")
+    return html.split(f"<{tag}>", 1)[1].split(f"</{tag}>", 1)[0]
+
+
+def sha256(text: str) -> str:
+    import base64
+    import hashlib
+
+    return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() + "'"
+
+
+def csp() -> dict[str, str]:
+    app = adk_like_app()
+    serve_page(app)
+    header = TestClient(app).get("/").headers["content-security-policy"]
+    return {d.split()[0]: d.split(" ", 1)[1] for d in header.split("; ")}
+
+
+def test_page_only_runs_its_own_script_and_style():
+    # Hash do conteúdo, e não 'unsafe-inline': um script que alguém consiga
+    # injetar na página tem outro hash e não roda.
+    policy = csp()
+
+    assert policy["default-src"] == "'none'"
+    assert policy["script-src"] == sha256(inline("script"))
+    assert policy["style-src"] == sha256(inline("style"))
+    assert "unsafe" not in " ".join(policy.values())
+
+
+def test_page_talks_only_to_its_own_server_and_cannot_be_framed():
+    policy = csp()
+
+    assert policy["connect-src"] == "'self'"
+    assert policy["frame-ancestors"] == "'none'"
+    assert policy["form-action"] == "'none'"
+    assert policy["base-uri"] == "'none'"
+
+
+def test_page_sends_the_other_security_headers():
+    app = adk_like_app()
+    serve_page(app)
+    headers = TestClient(app).get("/").headers
+
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["x-frame-options"] == "DENY"
+    assert headers["referrer-policy"] == "no-referrer"
+    assert headers["strict-transport-security"].startswith("max-age=")

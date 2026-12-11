@@ -5,6 +5,8 @@ inglês. Esta página fala com a mesma API (/run) e mostra a confirmação do
 reembolso como botões.
 """
 
+import base64
+import hashlib
 import logging
 from pathlib import Path
 
@@ -36,17 +38,58 @@ def _visitor(request: Request) -> dict[str, str | None]:
     }
 
 
+def _inline_hash(html: str, tag: str) -> str:
+    """Hash do conteúdo do único <script> ou <style> da página, no formato da CSP."""
+    content = html.split(f"<{tag}>", 1)[1].split(f"</{tag}>", 1)[0]
+    digest = base64.b64encode(hashlib.sha256(content.encode()).digest()).decode()
+    return f"'sha256-{digest}'"
+
+
+def security_headers(html: str) -> dict[str, str]:
+    """Cabeçalhos de segurança da página.
+
+    A CSP libera o script e o estilo da página pelo hash do conteúdo, e não por
+    'unsafe-inline': um script injetado teria outro hash e não rodaria. A
+    página só fala com o próprio servidor (connect-src) e não pode ser posta
+    dentro de outro site (frame-ancestors), o que impede alguém de enquadrá-la
+    para induzir um clique em Confirmar. O hash é calculado ao subir o
+    servidor, então editar a página não exige atualizar nada aqui.
+    """
+    policy = "; ".join(
+        [
+            "default-src 'none'",
+            f"script-src {_inline_hash(html, 'script')}",
+            f"style-src {_inline_hash(html, 'style')}",
+            "connect-src 'self'",
+            # O ícone vazio da aba (<link rel="icon" href="data:,">).
+            "img-src data:",
+            "base-uri 'none'",
+            "form-action 'none'",
+            "frame-ancestors 'none'",
+        ]
+    )
+    return {
+        "Content-Security-Policy": policy,
+        "X-Content-Type-Options": "nosniff",
+        # Para navegadores sem frame-ancestors.
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        # Só vale em HTTPS; em http://localhost o navegador ignora.
+        "Strict-Transport-Security": "max-age=31536000",
+    }
+
+
 def serve_page(app: FastAPI, file: Path = PAGE) -> None:
+    headers = security_headers(file.read_text(encoding="utf-8")) | {
+        # no-transform: nenhum intermediário deve alterar a página, o que inclui
+        # scripts de estatística que um proxy queira injetar.
+        "Cache-Control": "no-store, no-transform",
+    }
+
     async def page(request: Request) -> FileResponse:
         # Uma linha por abertura da página: é o registro de que alguém acessou.
         logger.info("page opened", extra=_visitor(request))
-        # no-transform: nenhum intermediário deve alterar a página, o que inclui
-        # scripts de estatística que um proxy queira injetar.
-        return FileResponse(
-            file,
-            media_type="text/html",
-            headers={"Cache-Control": "no-store, no-transform"},
-        )
+        return FileResponse(file, media_type="text/html", headers=headers)
 
     # No começo da lista: o ADK já registra "/" redirecionando para /dev-ui/, e
     # o Starlette atende com a primeira rota que casa.

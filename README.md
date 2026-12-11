@@ -63,7 +63,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requires_api_key"   # 256 testes, sem chave e sem rede externa
+uv run pytest -m "not requires_api_key"   # 259 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -87,7 +87,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 256 testes sem chave.
+- Lint e os 259 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_real_model.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
@@ -112,6 +112,10 @@ Feito em 11/12/2026, em Linux (WSL2).
   `max_llm_calls=8`, parou na oitava chamada ao modelo, com HTTP 500. No mesmo servidor, sem variável nenhuma, a interface do
   ADK e `/docs` respondem 404, e com a senha e `WEB_UI=true` ele não sobe
   (decisão 40).
+- Os cabeçalhos de segurança da página (decisão 43) num Chromium de verdade, com
+  respostas simuladas: com a CSP real, a conversa inteira, a confirmação e os
+  avisos de erro funcionam sem erro no console; com um hash errado no lugar, o
+  script da página não roda. Ainda não publicados.
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
   gravado.
 - Exportação de traces e métricas no modo `console`.

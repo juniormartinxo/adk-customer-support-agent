@@ -199,3 +199,12 @@ Não mais do que o orçamento. Cada mensagem tem um teto de 8 chamadas ao modelo
 forjado por quem chama o `run.app` direto. O preço é que um abusador derruba a
 demonstração para todos até a janela andar
 (`tests/unit/test_limits.py:68`).
+
+## 18. A página tem Content-Security-Policy? Com script inline?
+
+Tem, sem `unsafe-inline`. O script e o estilo são liberados pelo hash do
+conteúdo, calculado do próprio arquivo quando o servidor sobe
+(`support_agent/page.py:48`); um script injetado teria outro hash. A
+página só fala com o próprio servidor e não pode ser enquadrada por outro site,
+o que impede induzir um clique em Confirmar por baixo de outra página
+(`tests/unit/test_page.py:122`).
