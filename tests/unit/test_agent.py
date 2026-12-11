@@ -9,7 +9,8 @@ import pytest
 
 from support_agent import tools
 from support_agent.agent import create_agent
-from support_agent.guards import MODEL_UNAVAILABLE_MESSAGE
+from support_agent.config import MAX_MODEL_CALLS_PER_MESSAGE
+from support_agent.guards import MODEL_UNAVAILABLE_MESSAGE, TOO_MANY_STEPS_MESSAGE
 from tests.helpers import Conversation, ScriptedModel, tool_call
 
 
@@ -278,3 +279,30 @@ async def test_model_outage_becomes_polite_reply_and_logged_error(api_mock, logs
     assert entry["severity"] == "ERROR"
     assert entry["error_type"] == "TimeoutError"
     assert entry["correlation_id"] == c.session_id
+
+
+# --- teto de chamadas ao modelo por mensagem ---------------------------------
+
+
+async def test_model_in_a_loop_gets_a_polite_stop_instead_of_an_error(api_mock):
+    # Sem o callback, o ADK levanta LlmCallsLimitExceededError e o /run
+    # responde 500, perdendo a resposta inteira.
+    loop = [tool_call("get_order", order_id="LBR-1004") for _ in range(20)]
+    c, model = conversation(*loop)
+
+    await c.say("Qual a situação do pedido LBR-1004?")
+
+    assert len(model.seen) == MAX_MODEL_CALLS_PER_MESSAGE - 1
+    assert c.agent_text().endswith(TOO_MANY_STEPS_MESSAGE)
+
+
+async def test_the_limit_is_per_message_not_per_conversation(api_mock):
+    loop = [
+        tool_call("get_order", order_id="LBR-1004") for _ in range(MAX_MODEL_CALLS_PER_MESSAGE - 1)
+    ]
+    c, model = conversation(*loop, tool_call("get_order", order_id="LBR-1004"), "Está em trânsito.")
+
+    await c.say("Qual a situação do pedido LBR-1004?")
+    await c.say("E agora?")
+
+    assert c.agent_text().endswith("Está em trânsito.")

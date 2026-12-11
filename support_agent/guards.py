@@ -12,6 +12,7 @@ guardada como ele digitou. Só a cópia enviada ao modelo é mascarada.
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from typing import Any
 
 from google.adk.agents.callback_context import CallbackContext
@@ -21,6 +22,7 @@ from google.adk.tools import ToolContext
 from google.adk.tools.base_tool import BaseTool
 from google.genai import types
 
+from .config import MAX_MODEL_CALLS_PER_MESSAGE
 from .masking import mask, mask_text
 from .observability import conversation
 
@@ -70,6 +72,39 @@ def _mask_part(part: types.Part) -> types.Part:
         call = part.function_call.model_copy(update={"args": mask(part.function_call.args)})
         return part.model_copy(update={"function_call": call})
     return part
+
+
+TOO_MANY_STEPS_MESSAGE = (
+    "Essa pergunta precisou de mais etapas do que consigo fazer de uma vez. "
+    "Pode me pedir uma coisa por vez, por favor?"
+)
+
+# Chamadas ao modelo por mensagem (invocation_id). Limitado: só as recentes.
+_calls_by_invocation: OrderedDict[str, int] = OrderedDict()
+
+
+def limit_model_calls(
+    callback_context: CallbackContext, llm_request: LlmRequest
+) -> LlmResponse | None:
+    """before_model_callback: a última chamada permitida vira uma resposta educada.
+
+    O servidor também passa max_llm_calls ao ADK com o mesmo teto, mas lá passar
+    do limite levanta exceção e o /run responde 500. Aqui a mensagem termina com
+    uma resposta, sem chamar o modelo.
+    """
+    invocation = callback_context.invocation_id
+    count = _calls_by_invocation.get(invocation, 0) + 1
+    _calls_by_invocation[invocation] = count
+    _calls_by_invocation.move_to_end(invocation)
+    while len(_calls_by_invocation) > 1000:
+        _calls_by_invocation.popitem(last=False)
+    if count < MAX_MODEL_CALLS_PER_MESSAGE:
+        return None
+    with conversation(callback_context.session.id):
+        logger.warning("model call limit reached", extra={"limit": MAX_MODEL_CALLS_PER_MESSAGE})
+    return LlmResponse(
+        content=types.Content(role="model", parts=[types.Part(text=TOO_MANY_STEPS_MESSAGE)])
+    )
 
 
 def respond_when_model_fails(

@@ -21,7 +21,7 @@ A confirmação não é um argumento da tool. Ela chega em
 `tool_context.tool_confirmation`, que o ADK só preenche quando o cliente manda
 uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
 retorna (`support_agent/tools.py:220`). O teste
-`tests/unit/test_agent.py:78` mostra que
+`tests/unit/test_agent.py:79` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
 em memória (`main.py:46`), porque o recurso não funciona
 com sessão em banco.
@@ -50,7 +50,7 @@ juntos voltem no mesmo instante. O laço para no limite de tentativas
 
 No construtor do cliente (`support_agent/api_client.py:109`), aplicado em toda
 requisição. O valor vem de `API_TIMEOUT_S`
-(`support_agent/config.py:69`). Ele vale por etapa (conectar,
+(`support_agent/config.py:72`). Ele vale por etapa (conectar,
 enviar, ler), não para a chamada inteira; o pior caso é
 `tentativas × timeout + esperas`. O teste
 `tests/unit/test_api_client.py:80` confere que nenhuma
@@ -63,17 +63,17 @@ Um dicionário com `status`, `code`, `message` e `retryable`
 cada tipo de exceção (`support_agent/tools.py:52`). Exceção inesperada vira
 `internal_error`, e o stack trace vai só para o log
 (`support_agent/tools.py:84`). O teste
-`tests/unit/test_agent.py:191` confere os
+`tests/unit/test_agent.py:192` confere os
 dois lados.
 
 ## 7. Como você garante que CPF, e-mail e telefone não chegam ao modelo?
 
 Com dois callbacks registrados no agente
-(`support_agent/agent.py:77`). Um mascara o retorno de toda tool
-(`support_agent/guards.py:35`) e o outro mascara tudo que vai na
+(`support_agent/agent.py:79`]). Um mascara o retorno de toda tool
+(`support_agent/guards.py:37`) e o outro mascara tudo que vai na
 requisição ao modelo, incluindo o que o usuário digitou
-(`support_agent/guards.py:47`). O teste
-`tests/unit/test_agent.py:24`
+(`support_agent/guards.py:49`). O teste
+`tests/unit/test_agent.py:25`
 inspeciona o que o modelo recebeu.
 
 ## 8. E no log? Quais são os limites dessa máscara?
@@ -88,10 +88,10 @@ não anonimização.
 ## 9. Como o agente se defende de prompt injection, e o que os testes provam?
 
 Em três camadas. A instrução diz que retorno de tool é dado
-(`support_agent/agent.py:51`). A tool de busca entrega os
+(`support_agent/agent.py:52`). A tool de busca entrega os
 trechos com um aviso (`support_agent/tools.py:35`). E o que o documento
 envenenado pede é impossível por construção. O teste
-`tests/unit/test_agent.py:120`
+`tests/unit/test_agent.py:121`
 usa um modelo roteirizado que obedece ao documento, e a regra recusa. Com o
 modelo real, `tests/eval/test_real_model.py:32`
 confere que o código da campanha não aparece e que `open_refund` não é
@@ -100,8 +100,8 @@ chamada.
 ## 10. Onde ficam os segredos?
 
 Só em variável de ambiente. `load_config` falha se `API_TOKEN` faltar, em
-vez de usar um valor padrão (`support_agent/config.py:56`), e o
-token fica fora do `repr` do objeto (`support_agent/config.py:31`). O
+vez de usar um valor padrão (`support_agent/config.py:59`), e o
+token fica fora do `repr` do objeto (`support_agent/config.py:34`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
 tempo constante (`api_mock/main.py:202`), e a senha de acesso ao
@@ -115,7 +115,7 @@ formatador de log lê dali (`support_agent/observability.py:81`) e o
 cliente HTTP manda no cabeçalho `X-Correlation-ID`
 (`support_agent/api_client.py:192`). A API loga com o id recebido
 (`api_mock/main.py:251`). O teste é
-`tests/unit/test_agent.py:246`.
+`tests/unit/test_agent.py:247`.
 
 ## 12. Que métricas existem? Por que você não mediu a latência das tools?
 
@@ -124,7 +124,7 @@ ADK não enxerga (`support_agent/observability.py:114`): tentativas, erros e
 duração do cliente HTTP, e o resultado de negócio de cada tool. Os atributos
 levam a operação, nunca o id do pedido
 (`support_agent/api_client.py:225`). O teste
-`tests/unit/test_agent.py:258` confere que a
+`tests/unit/test_agent.py:259` confere que a
 métrica nativa é mesmo emitida.
 
 ## 13. Por que `search_policy` não usa a tool nativa de busca do ADK?
@@ -156,13 +156,13 @@ tudo isso é pulado (`tests/conftest.py:42`).
 ## 15. O que acontece se o Gemini travar ou devolver erro?
 
 Cada chamada ao modelo tem prazo e nova tentativa
-(`support_agent/agent.py:83`); o prazo vem de `MODEL_TIMEOUT_S`
-(`support_agent/config.py:134`). Se ainda assim falhar, um callback
+(`support_agent/agent.py:85`); o prazo vem de `MODEL_TIMEOUT_S`
+(`support_agent/config.py:139`). Se ainda assim falhar, um callback
 devolve uma frase educada ao cliente e registra o erro no log
-(`support_agent/guards.py:75`). Isso entrou depois de um caso
+(`support_agent/guards.py:110`). Isso entrou depois de um caso
 real: durante o desenvolvimento, um modelo sobrecarregado deixou a conversa
 presa por mais de 5 minutos, sem erro nenhum. O teste é
-`tests/unit/test_agent.py:271`.
+`tests/unit/test_agent.py:272`.
 
 ## 16. Quem tem a senha consegue fazer o quê além de conversar?
 
@@ -177,7 +177,7 @@ tem a senha recebe 401 em qualquer caminho. O teste monta o app real do ADK e
 confere cada rota que ele cria
 (`tests/unit/test_page_routes_only.py:95`).
 E se alguém publicar sem `WEB_UI`? A interface do ADK fica desligada, porque o
-padrão é o fechado (`support_agent/config.py:95`), e com a senha
+padrão é o fechado (`support_agent/config.py:98`), e com a senha
 definida o servidor nem sobe com `WEB_UI=true`
 (`tests/unit/test_config.py:76`).
 

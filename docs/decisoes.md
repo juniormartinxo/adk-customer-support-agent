@@ -415,7 +415,12 @@ janela andar: troca disponibilidade por saldo. 300 requisições por dia, a trê
 chamadas cada, ainda são até 900 chamadas ao modelo. A contagem fica na
 memória da instância e recomeça quando ela reinicia, o que só vale com uma
 instância (o serviço roda com no máximo uma). Passar de 8 chamadas numa
-mensagem dá erro 500, e não uma resposta educada. Em produção, o limite seria
+mensagem dava erro 500; depois da revisão de código, um callback
+(`limit_model_calls`, em `support_agent/guards.py`) troca a oitava chamada por
+uma resposta educada, e o limite do ADK fica só como segunda barreira. A revisão
+também mostrou que a contagem diária recomeça quando o Cloud Run desliga a
+instância parada: quem esperar recebe um orçamento novo. O teto real do gasto
+continua sendo o saldo pré-pago da chave. Em produção, o limite seria
 por cliente autenticado, e o limite por IP ficaria na borda (Cloudflare ou
 Cloud Armor).
 

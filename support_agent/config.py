@@ -16,6 +16,9 @@ POLICIES_DIR = Path(__file__).resolve().parent.parent / "docs" / "politicas"
 # Versão fixa, e não o alias "gemini-flash-latest": o alias muda de modelo sem
 # aviso, e os evals deixariam de ser comparáveis de um dia para o outro.
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+# Teto de chamadas ao modelo em uma mensagem (o padrão do ADK é 500). Nos eval
+# sets, cada mensagem usa duas; pedir o reembolso usa três.
+MAX_MODEL_CALLS_PER_MESSAGE = 8
 # A API do Gemini recusa prazo menor que 10 segundos.
 MIN_MODEL_TIMEOUT_S = 10.0
 
@@ -120,7 +123,9 @@ def load_server_settings(env: Mapping[str, str] | None = None) -> ServerSettings
         # Nos eval sets, cada mensagem usa uma tool: duas chamadas ao modelo.
         # Pedir o reembolso usa duas tools antes da confirmação: três. 8 dá
         # folga e corta um modelo que entre em laço chamando tools.
-        max_model_calls_per_message=_number(env, "MAX_MODEL_CALLS_PER_MESSAGE", "8", int),
+        max_model_calls_per_message=_number(
+            env, "MAX_MODEL_CALLS_PER_MESSAGE", str(MAX_MODEL_CALLS_PER_MESSAGE), int
+        ),
     )
 
 
