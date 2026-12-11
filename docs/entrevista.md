@@ -23,7 +23,7 @@ uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
 retorna (`support_agent/tools.py:220`). O teste
 `tests/unit/test_agent.py:78` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
-em memória (`main.py:42`), porque o recurso não funciona
+em memória (`main.py:43`), porque o recurso não funciona
 com sessão em banco.
 
 ## 3. O servidor gravou o reembolso, mas a resposta se perdeu. O que acontece?
@@ -105,7 +105,7 @@ token fica fora do `repr` do objeto (`support_agent/config.py:31`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
 tempo constante (`api_mock/main.py:200`), e a senha de acesso ao
-servidor segue as mesmas regras (`support_agent/access.py:58`).
+servidor segue as mesmas regras (`support_agent/access.py:64`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
 
@@ -163,3 +163,16 @@ devolve uma frase educada ao cliente e registra o erro no log
 real: durante o desenvolvimento, um modelo sobrecarregado deixou a conversa
 presa por mais de 5 minutos, sem erro nenhum. O teste é
 `tests/unit/test_agent.py:271`.
+
+## 16. Quem tem a senha consegue fazer o quê além de conversar?
+
+Com a interface do ADK desligada, como em produção, só conversar. O app do
+ADK cria 33 rotas, entre elas as de listar, ler, alterar
+e apagar a sessão de qualquer usuário. A página usa três, e um middleware atende
+só essas, por método e caminho inteiro
+(`support_agent/access.py:69`); o resto responde 404. É lista do que fica,
+não do que sai: uma rota nova numa versão futura do ADK já nasce fechada. Ele
+fica por dentro da senha (`main.py:52`), então quem não
+tem a senha recebe 401 em qualquer caminho. O teste monta o app real do ADK e
+confere cada rota que ele cria
+(`tests/unit/test_page_routes_only.py:76`).

@@ -24,7 +24,7 @@ load_dotenv(ROOT / ".env")
 from fastapi import FastAPI  # noqa: E402
 from google.adk.cli.fast_api import get_fast_api_app  # noqa: E402
 
-from support_agent.access import RequirePassword  # noqa: E402
+from support_agent.access import PageRoutesOnly, RequirePassword  # noqa: E402
 from support_agent.observability import configure_logging, configure_telemetry  # noqa: E402
 from support_agent.page import serve_page  # noqa: E402
 
@@ -33,6 +33,7 @@ def create_app() -> FastAPI:
     configure_logging()
     # Antes do app: os provedores do OpenTelemetry só podem ser definidos uma vez.
     configure_telemetry()
+    web_ui = os.environ.get("WEB_UI", "true").strip().lower() == "true"
     app = get_fast_api_app(
         # A pasta do agente, e não a raiz: assim a interface lista só "support_agent".
         agents_dir=str(ROOT / "support_agent"),
@@ -42,13 +43,17 @@ def create_app() -> FastAPI:
         session_service_uri="memory://",
         use_local_storage=False,
         # A interface de desenvolvimento do ADK, em inglês, fica em /dev-ui/.
-        web=os.environ.get("WEB_UI", "true").strip().lower() == "true",
+        web=web_ui,
     )
     # A página de conversa em português, na raiz.
     serve_page(app)
+    if not web_ui:
+        # Sem a interface do ADK, só as rotas da página. Ver support_agent/access.py.
+        app.add_middleware(PageRoutesOnly)
     password = os.environ.get("ACCESS_PASSWORD", "").strip()
     if password:
-        # Na frente de tudo, API inclusive. Ver support_agent/access.py.
+        # Na frente de tudo, API e lista de rotas inclusive: sem a senha, 401
+        # em qualquer caminho, sem revelar quais existem.
         app.add_middleware(RequirePassword, password=password)
     # De novo depois do app, para valer sobre handlers que o ADK tenha criado.
     configure_logging()

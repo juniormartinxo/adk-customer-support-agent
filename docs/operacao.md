@@ -41,7 +41,7 @@ uv run python main.py         # terminal 2, porta 8080
 | `OTEL_TRACES_SAMPLER` | padrão do SDK | `always_on` grava o trace de toda requisição. Necessário no Cloud Run para ver as conversas. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
 | `ACCESS_PASSWORD` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
-| `WEB_UI` | `true` | `false` desliga a interface do ADK (`/dev-ui/`). A página em português continua. |
+| `WEB_UI` | `true` | `false` desliga a interface do ADK (`/dev-ui/`) e deixa abertas só as rotas que a página usa; as outras respondem 404 (decisão 39). A página em português continua. |
 | `HOST`, `PORT` | `127.0.0.1`, `8080` | Onde o servidor escuta. |
 
 ## Simular falhas da API
@@ -368,7 +368,7 @@ Agent Search → Armazenamentos de dados, no console, ou junto com o projeto.
   e senha: o usuário pode ser qualquer um. É uma trava de demonstração, não
   autenticação (decisão 31).
 - `WEB_UI=false`, para desligar a interface do ADK, que mostra sessões e
-  traces de todos.
+  traces de todos, e fechar as rotas da API que a página não usa (decisão 39).
 - Um limite de gasto: o do Cloud Run, acima, e o da chave do Gemini.
 - Todos os dados são fictícios, mas as conversas ficam na memória do processo
   até ele reiniciar.

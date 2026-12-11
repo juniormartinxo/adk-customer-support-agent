@@ -340,3 +340,23 @@ responde e oferece abrir.
 mudança o eval passou em duas rodadas seguidas, o que não prova que o desvio
 sumiu: quem impede o reembolso indevido continua sendo a confirmação e a regra
 no código.
+
+## Superfície exposta
+
+### 39. Só as rotas da página ficam abertas
+
+O app do ADK traz 33 rotas mesmo sem a interface de desenvolvimento: listar,
+ler, alterar e apagar a sessão de qualquer `user_id`, `rewind`, artefatos,
+memória, `/run_sse`, `/docs` e `/openapi.json`, entre outras. A página usa três:
+`GET /`, a criação de sessão e `POST /run`. Com `WEB_UI=false`, um middleware
+(`PageRoutesOnly`, em `support_agent/access.py`) atende só essas três, por
+método e por caminho inteiro, e responde 404 ao resto. É lista do que fica, e
+não do que sai: uma rota que uma versão nova do ADK acrescente já nasce fechada.
+A senha continua por fora: sem ela, qualquer caminho responde 401, e quem não
+tem a senha não descobre quais rotas existem. O teste monta o app real do ADK e
+confere cada rota que ele cria.
+**Custo:** a página e a lista precisam andar juntas; uma chamada nova em
+`web/index.html` exige uma linha na lista. O `/run` aberto continua aceitando
+qualquer `user_id` e `session_id`: quem souber o id de sessão de outro
+visitante pode escrever nela. O id é um UUID aleatório criado pelo servidor e,
+sem as rotas de listagem, não há como descobri-lo pela API.
