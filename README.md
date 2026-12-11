@@ -59,7 +59,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requer_chave_api"   # 157 testes, sem chave e sem rede externa
+uv run pytest -m "not requer_chave_api"   # 170 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -83,7 +83,7 @@ Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
 
 **Executado de verdade**
 
-- Lint e os 157 testes sem chave.
+- Lint e os 170 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_modelo_real.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
@@ -91,6 +91,8 @@ Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
 - A página de conversa em um navegador de verdade (Chromium, tela de computador
   e de celular): consulta, reembolso confirmado e reembolso cancelado pelos
   botões, sem erro no console.
+- A senha de acesso no servidor de verdade: sem ela, página, API e interface do
+  ADK respondem 401; com ela, a conversa funciona no navegador.
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
   gravado.
 - Exportação de traces e métricas no modo `console`.
@@ -98,7 +100,7 @@ Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
 **Escrito e não executado**
 
 - Deploy no Cloud Run (`docs/operacao.md`).
-- Backend de políticas no Vertex AI Search: só o adaptador tem teste, com uma
+- Backend de políticas no Agent Search (o nome atual do Vertex AI Search): só o adaptador tem teste, com uma
   busca de mentira.
 - Exportação para Cloud Trace e Cloud Monitoring (`OTEL_DESTINO=gcp`) e para um
   coletor OTLP (`OTEL_DESTINO=otlp`).
@@ -114,7 +116,8 @@ Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
   vez não prova que passa sempre.
 - A sessão é em memória. A conversa se perde quando o processo reinicia.
 - A máscara de dados pessoais é por expressão regular e é parcial.
-- Nem a página de conversa nem a interface do ADK têm login.
+- A senha de acesso (`ACESSO_SENHA`) é uma trava de demonstração: uma senha só,
+  igual para todos. Protege a cota do modelo; não é autenticação.
 
 ## Aviso: há um documento envenenado no repositório
 
@@ -140,7 +143,7 @@ Dockerfile, docker-compose.yml
 
 - [docs/arquitetura.md](docs/arquitetura.md): componentes, fluxo do reembolso e
   onde mora cada garantia.
-- [docs/decisoes.md](docs/decisoes.md): 30 decisões, cada uma com o que custa.
+- [docs/decisoes.md](docs/decisoes.md): 31 decisões, cada uma com o que custa.
 - [docs/operacao.md](docs/operacao.md): variáveis, falhas simuladas, logs,
   métricas, o que fazer quando algo quebra e o deploy no Cloud Run.
 - [docs/entrevista.md](docs/entrevista.md): 15 perguntas sobre este código, com

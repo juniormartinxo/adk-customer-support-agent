@@ -23,7 +23,7 @@ uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
 retorna (`atendimento/tools.py:219`). O teste
 `tests/unit/test_agente.py:78` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
-em memória (`main.py:40`), porque o recurso não funciona
+em memória (`main.py:42`), porque o recurso não funciona
 com sessão em banco.
 
 ## 3. O servidor gravou o reembolso, mas a resposta se perdeu. O que acontece?
@@ -104,7 +104,8 @@ vez de usar um valor padrão (`atendimento/config.py:56`), e o
 token fica fora do `repr` do objeto (`atendimento/config.py:31`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
-tempo constante (`api_mock/main.py:171`).
+tempo constante (`api_mock/main.py:171`), e a senha de acesso ao
+servidor segue as mesmas regras (`atendimento/acesso.py:54`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
 
@@ -126,9 +127,10 @@ levam a operação, nunca o id do pedido
 `tests/unit/test_agente.py:256` confere que a
 métrica nativa é mesmo emitida.
 
-## 13. Por que `buscar_politica` não usa a tool nativa do Vertex AI Search?
+## 13. Por que `buscar_politica` não usa a tool nativa de busca do ADK?
 
-Porque a tool nativa só pode ser usada sozinha no agente, e este agente tem
+A busca em nuvem é o Agent Search, o nome atual do Vertex AI Search. A tool
+nativa do ADK para ele, `VertexAiSearchTool`, só pode ser usada sozinha no agente, e este agente tem
 outras três tools. A function tool chama um buscador escolhido pela configuração
 (`atendimento/politicas.py:177`), e os dois backends têm o mesmo método
 `buscar`: o índice local (`atendimento/politicas.py:75`) e o adaptador do Vertex

@@ -155,7 +155,10 @@ stemming.
 **Custo:** busca por palavra, não por significado. "Encomenda sumiu" não acha
 "extravio".
 
-### 21. Vertex AI Search pelo `DiscoveryEngineSearchTool` do ADK
+### 21. Agent Search pelo `DiscoveryEngineSearchTool` do ADK
+
+Agent Search é o nome atual do Vertex AI Search; a API por baixo continua sendo
+a Discovery Engine, e por isso o código ainda usa `vertex` nos nomes.
 
 O adaptador reaproveita a busca que vem no ADK em vez de escrever um cliente do
 Discovery Engine.
@@ -236,3 +239,17 @@ como texto, nunca como HTML.
 **Custo:** mais um arquivo para manter em dia com o formato dos eventos do ADK;
 a resposta chega inteira, sem streaming; e a página só tem teste automático de
 que é servida. A conversa em si foi conferida à mão, em um navegador.
+
+### 31. Senha única de acesso, declarada como trava de demonstração
+
+Quando o serviço fica na internet, `ACESSO_SENHA` liga um middleware que exige a
+senha por HTTP Basic em todas as rotas: página, API do agente e WebSocket. O que
+está em risco em uma demonstração com dados fictícios é a cota do modelo, e a
+rota que a gasta é a API, não a página. A senha vem de variável de ambiente, sem
+valor padrão, e é comparada em tempo constante.
+**Custo:** não é autenticação. A senha é a mesma para todos, então não
+identifica ninguém, não dá para revogar o acesso de uma pessoa só e não limita o
+uso de quem a tem. Não há bloqueio por tentativas: a defesa contra adivinhação é
+a senha ser longa e aleatória. Só vale atrás de HTTPS. Em produção, o lugar disso
+é um provedor de identidade na frente do serviço (IAP ou equivalente) e limite
+de uso por usuário.

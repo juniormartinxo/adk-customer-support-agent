@@ -7,6 +7,7 @@ O comando `adk web` também serve o agente, mas com o log padrão do ADK e sem a
 configuração de telemetria deste arquivo.
 """
 
+import logging
 import os
 from pathlib import Path
 
@@ -23,6 +24,7 @@ load_dotenv(RAIZ / ".env")
 from fastapi import FastAPI  # noqa: E402
 from google.adk.cli.fast_api import get_fast_api_app  # noqa: E402
 
+from atendimento.acesso import ExigirSenha  # noqa: E402
 from atendimento.observabilidade import configurar_logs, configurar_telemetria  # noqa: E402
 from atendimento.pagina import servir_pagina  # noqa: E402
 
@@ -44,8 +46,16 @@ def criar_app() -> FastAPI:
     )
     # A página de conversa em português, na raiz.
     servir_pagina(app)
+    senha = os.environ.get("ACESSO_SENHA", "").strip()
+    if senha:
+        # Na frente de tudo, API inclusive. Ver atendimento/acesso.py.
+        app.add_middleware(ExigirSenha, senha=senha)
     # De novo depois do app, para valer sobre handlers que o ADK tenha criado.
     configurar_logs()
+    if not senha:
+        logging.getLogger(__name__).warning(
+            "servidor sem senha de acesso (ACESSO_SENHA): não exponha na internet"
+        )
     return app
 
 

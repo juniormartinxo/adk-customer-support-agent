@@ -39,6 +39,7 @@ uv run python main.py         # terminal 2, porta 8080
 | `OTEL_DESTINO` | `nenhum` | `console`, `otlp`, `gcp` ou `nenhum`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | sem padrão | Coletor, quando o destino é `otlp`. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
+| `ACESSO_SENHA` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
 | `INTERFACE_WEB` | `true` | `false` desliga a interface do ADK (`/dev-ui/`). A página em português continua. |
 | `HOST`, `PORT` | `127.0.0.1`, `8080` | Onde o servidor escuta. |
 
@@ -106,7 +107,7 @@ coletor em `OTEL_EXPORTER_OTLP_ENDPOINT`. Com `gcp`, para o Cloud Trace.
 | `indisponivel` ao abrir reembolso | A API pode ter gravado sem conseguir responder. | Consultar o pedido. Repetir a operação é seguro: a chave de idempotência é a mesma. |
 | Tool devolve `nao_autorizado` | `API_TOKEN` diferente no agente e na API. | Conferir a variável nos dois serviços. |
 | Tool devolve `configuracao` | Variável obrigatória ausente ou inválida. | O log diz qual. |
-| Tool devolve `busca_indisponivel` | Vertex AI Search sem credencial, sem o extra `gcp` ou fora do ar. | Ver `busca de políticas falhou` no log. |
+| Tool devolve `busca_indisponivel` | Agent Search sem credencial, sem o extra `gcp` ou fora do ar. | Ver `busca de políticas falhou` no log. |
 | A conversa "esqueceu" tudo | O processo reiniciou; a sessão é em memória. | Esperado. Ver a decisão 5. |
 | A confirmação não aparece | O canal não trata `adk_request_confirmation`. | Usar a página de conversa ou responder pela API, como em `tests/apoio.py`. |
 
@@ -169,7 +170,7 @@ Observações:
   `roles/run.invoker` à conta dela.
 - **Cloud Trace e Cloud Monitoring**: com `OTEL_DESTINO=gcp`, a conta de serviço
   precisa de `roles/cloudtrace.agent` e `roles/monitoring.metricWriter`.
-- **Vertex AI Search**: crie um data store com os arquivos de `docs/politicas`,
+- **Agent Search** (antigo Vertex AI Search): crie um data store com os arquivos de `docs/politicas`,
   defina `POLITICAS_BACKEND=vertex` e `VERTEX_SEARCH_DATASTORE`, e conceda
   `roles/discoveryengine.viewer` à conta de serviço.
 - **Gemini pelo Vertex AI, sem chave**: troque o segredo `GOOGLE_API_KEY` por
@@ -187,11 +188,13 @@ Nenhuma das duas formas abaixo foi executada neste projeto.
 
 Antes de divulgar o endereço:
 
-- A página de conversa e a interface do ADK não têm login. Para mostrar só a
-  página, use `INTERFACE_WEB=false`. Quem tiver o endereço conversa com o agente
-  e gasta a cota da sua chave do Gemini. No Cloud Run, mantenha
-  `--no-allow-unauthenticated` e libere pessoa por pessoa. No túnel, o serviço
-  fica aberto a quem tiver o endereço: use só durante a demonstração.
+- Defina `ACESSO_SENHA` com um valor longo e aleatório
+  (`openssl rand -base64 24`). O navegador pede usuário e senha: o usuário pode
+  ser qualquer um. É uma trava de demonstração, não autenticação (decisão 31).
+- Use `INTERFACE_WEB=false` para desligar a interface do ADK, que mostra
+  sessões e traces de todos.
+- Sem a senha, quem tiver o endereço conversa com o agente e gasta a cota da
+  sua chave do Gemini.
 - Defina um limite de gasto na chave do Gemini.
 - Todos os dados são fictícios, mas as conversas ficam na memória do processo
   até ele reiniciar.

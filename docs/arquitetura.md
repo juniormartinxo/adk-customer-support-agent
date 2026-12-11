@@ -13,7 +13,7 @@ flowchart LR
     C --> API[API corporativa<br/>api_mock]
     T --> P[Políticas<br/>politicas.py]
     P --> L[Índice local<br/>docs/politicas]
-    P -.em GCP.-> V[Vertex AI Search]
+    P -.em GCP.-> V[Agent Search]
 ```
 
 O modelo decide qual tool chamar e redige a resposta. Tudo que tem consequência
@@ -27,11 +27,12 @@ o que é enviado à API.
 | `main.py` | Sobe o servidor do ADK com logs JSON e OpenTelemetry. |
 | `web/index.html` | Página de conversa em português. Fala com a API do ADK e mostra a confirmação em botões. |
 | `atendimento/pagina.py` | Serve a página na raiz do servidor. |
+| `atendimento/acesso.py` | Senha de acesso (HTTP Basic) na frente de todas as rotas, para quando o serviço fica na internet. |
 | `atendimento/agent.py` | Instrução do agente, lista de tools, callbacks, prazo e retry da chamada ao modelo. |
 | `atendimento/tools.py` | As quatro tools. Valida entrada, chama regra e API, converte erro em resposta estruturada. |
 | `atendimento/regras.py` | Elegibilidade e valor do reembolso. Python puro, sem rede e sem relógio. |
 | `atendimento/cliente_api.py` | HTTP com timeout, retry com backoff e jitter, erros tipados, span e métricas. |
-| `atendimento/politicas.py` | Busca de trechos: índice BM25 local ou Vertex AI Search, mesma interface. |
+| `atendimento/politicas.py` | Busca de trechos: índice BM25 local ou Agent Search (antigo Vertex AI Search), mesma interface. |
 | `atendimento/guardas.py` | Callbacks: máscara de dados pessoais e resposta quando o modelo falha. |
 | `atendimento/mascaramento.py` | Máscara de CPF, e-mail e telefone em texto e em estruturas. |
 | `atendimento/observabilidade.py` | Formatador de log JSON, correlation id, métricas próprias e configuração do OTel. |
