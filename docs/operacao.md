@@ -43,6 +43,8 @@ uv run python main.py         # terminal 2, porta 8080
 | `ACCESS_PASSWORD` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
 | `WEB_UI` | `false` | `true` liga a interface do ADK (`/dev-ui/`) e todas as rotas da API, para uso na própria máquina; o `.env.example` traz `true`. Com `false`, só as rotas que a página usa respondem, e as outras dão 404 (decisão 39). O servidor recusa subir com `true` e `ACCESS_PASSWORD` definida (decisão 40). |
 | `API_REQUESTS_PER_MINUTE`, `API_REQUESTS_PER_DAY` | `20`, `300` | Orçamento de requisições à API (criação de sessão e mensagens), do servidor inteiro. Passou, 429 até a janela andar (decisão 42). Só com `WEB_UI=false`. |
+| `API_REQUESTS_PER_VISITOR_PER_MINUTE`, `API_REQUESTS_PER_VISITOR_PER_DAY` | `10`, `60` | O mesmo orçamento por IP de visitante. Só liga com `PROXY_SECRET`, quando o IP é confiável. |
+| `PROXY_SECRET` | vazia | Segredo que o Worker do Cloudflare manda em `X-Proxy-Secret`. Definida, o servidor responde 403 a quem não o traz, isto é, a quem chama o `run.app` direto (decisão 47). Segredo. |
 | `MAX_MODEL_CALLS_PER_MESSAGE` | `8` | Teto de chamadas ao modelo em uma mensagem. O padrão do ADK é 500. |
 | `HOST`, `PORT` | `127.0.0.1`, `8080` | Onde o servidor escuta. |
 
@@ -140,11 +142,13 @@ criar() { printf '%s' "$2" | gcloud secrets create "$1" --data-file=- \
 criar GOOGLE_API_KEY "<chave do Gemini>"
 criar API_TOKEN "$(openssl rand -hex 32)"
 criar ACCESS_PASSWORD "$(python3 -c 'import secrets; print(secrets.token_urlsafe(15), end="")')"
+# O mesmo valor vai para o Worker do Cloudflare (ver "Domínio próprio").
+criar PROXY_SECRET "$(openssl rand -hex 32)"
 
-# 2. Conta de serviço: lê esses três segredos e grava traces e métricas. Mais nada.
+# 2. Conta de serviço: lê esses segredos e grava traces e métricas. Mais nada.
 gcloud iam service-accounts create atendimento-demo
 export CONTA=atendimento-demo@$PROJETO.iam.gserviceaccount.com
-for SEGREDO in GOOGLE_API_KEY API_TOKEN ACCESS_PASSWORD; do
+for SEGREDO in GOOGLE_API_KEY API_TOKEN ACCESS_PASSWORD PROXY_SECRET; do
   gcloud secrets add-iam-policy-binding $SEGREDO \
     --member="serviceAccount:$CONTA" --role=roles/secretmanager.secretAccessor
 done
@@ -167,10 +171,12 @@ gcloud run deploy logibr-api-mock --image $IMAGEM --region $REGIAO \
   --allow-unauthenticated --max-instances 1 --memory 512Mi
 export API_URL=$(gcloud run services describe logibr-api-mock --region $REGIAO --format 'value(status.url)')
 
-# 5. Agente: público, atrás da senha, com a interface do ADK desligada.
+# 5. Agente: público, atrás da senha, com a interface do ADK desligada e só
+#    acessível pelo Worker. Publique o Worker com o segredo ANTES: sem o
+#    cabeçalho dele, o servidor responde 403 a tudo.
 gcloud run deploy atendimento --image $IMAGEM --region $REGIAO \
   --service-account $CONTA \
-  --set-secrets GOOGLE_API_KEY=GOOGLE_API_KEY:latest,API_TOKEN=API_TOKEN:latest,ACCESS_PASSWORD=ACCESS_PASSWORD:latest \
+  --set-secrets GOOGLE_API_KEY=GOOGLE_API_KEY:latest,API_TOKEN=API_TOKEN:latest,ACCESS_PASSWORD=ACCESS_PASSWORD:latest,PROXY_SECRET=PROXY_SECRET:latest \
   --set-env-vars API_BASE_URL=$API_URL,OTEL_DESTINATION=gcp,OTEL_TRACES_SAMPLER=always_on,WEB_UI=false,GOOGLE_CLOUD_PROJECT=$PROJETO \
   --allow-unauthenticated --max-instances 1 --memory 1Gi
 
@@ -221,6 +227,9 @@ um Worker do Cloudflare, que só repete a requisição para o endereço `run.app
 ```bash
 cd infra/cloudflare
 npx wrangler login      # abre o navegador; uma vez por máquina
+# O segredo que prova ao servidor que a requisição passou pelo Worker. Pela
+# entrada padrão, sem aparecer na tela nem no histórico do shell:
+gcloud secrets versions access latest --secret=PROXY_SECRET | npx wrangler secret put PROXY_SECRET
 npx wrangler deploy     # publica o Worker e cria o registro DNS e o certificado
 ```
 
@@ -229,8 +238,8 @@ O endereço e o destino ficam em `infra/cloudflare/wrangler.toml` (`pattern` e
 do navegador chega intacto, e a conversa completa funciona com ela.
 
 - **A senha continua sendo conferida pelo servidor do agente.** O Worker não
-  autentica ninguém nem guarda nada. O endereço `run.app` continua respondendo,
-  atrás da mesma senha.
+  autentica ninguém nem guarda nada. Com `PROXY_SECRET` no servidor, o endereço
+  `run.app` responde 403 a quem não passa pelo Worker (decisão 47).
 - **O Cloud Run passa a ver o IP do Cloudflare, não o do visitante.** O Worker
   repassa o IP e o país em dois cabeçalhos, e o servidor os registra ao abrir a
   página (ver "Ver quem acessou").
@@ -276,9 +285,9 @@ gcloud logging read 'resource.type="cloud_run_revision"
   --format='table(timestamp.date("%d/%m %H:%M", tz="America/Sao_Paulo"), jsonPayload.visitor_ip, jsonPayload.visitor_country, jsonPayload.user_agent)'
 ```
 
-O IP e o país vêm de cabeçalhos que o Worker do Cloudflare acrescenta. Quem
-chama o endereço `run.app` direto pode escrever o que quiser neles: o registro
-serve para saber se e de onde acessaram, não como prova.
+O IP e o país vêm de cabeçalhos que o Worker do Cloudflare acrescenta. Com
+`PROXY_SECRET` definida, só o Worker alcança o servidor, então o IP é o que o
+Cloudflare viu (decisão 47).
 
 Para ver também as tentativas sem senha (status 401), use o registro de
 requisições do próprio Cloud Run. Pelo domínio próprio, o IP dessa lista é o do

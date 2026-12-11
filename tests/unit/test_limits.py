@@ -19,7 +19,9 @@ def clock() -> Clock:
     return Clock()
 
 
-def client_with(clock: Clock, per_minute: int, per_day: int) -> TestClient:
+def client_with(
+    clock: Clock, per_minute: int, per_day: int, per_visitor: tuple[int, int] | None = None
+) -> TestClient:
     app = FastAPI()
 
     @app.get("/")
@@ -30,7 +32,9 @@ def client_with(clock: Clock, per_minute: int, per_day: int) -> TestClient:
     async def run() -> str:
         return "chamou o modelo"
 
-    app.add_middleware(UsageBudget, per_minute=per_minute, per_day=per_day, clock=clock)
+    app.add_middleware(
+        UsageBudget, per_minute=per_minute, per_day=per_day, per_visitor=per_visitor, clock=clock
+    )
     return TestClient(app)
 
 
@@ -89,7 +93,50 @@ def test_budget_defaults_and_validation():
     settings = load_server_settings({})
     assert settings.requests_per_minute == 20
     assert settings.requests_per_day == 300
+    assert settings.requests_per_visitor_per_minute == 10
+    assert settings.requests_per_visitor_per_day == 60
     assert settings.max_model_calls_per_message == 8
 
     with pytest.raises(ConfigError, match="API_REQUESTS_PER_DAY"):
         load_server_settings({"API_REQUESTS_PER_DAY": "0"})
+
+
+def visitor(ip: str) -> dict[str, str]:
+    return {"X-Visitor-IP": ip}
+
+
+def test_one_visitor_over_the_limit_does_not_block_the_others(clock):
+    client = client_with(clock, per_minute=100, per_day=1000, per_visitor=(2, 50))
+    client.post("/run", headers=visitor("200.1.1.1"))
+    client.post("/run", headers=visitor("200.1.1.1"))
+
+    assert client.post("/run", headers=visitor("200.1.1.1")).status_code == 429
+    assert client.post("/run", headers=visitor("189.2.2.2")).status_code == 200
+
+
+def test_visitor_day_limit(clock):
+    client = client_with(clock, per_minute=100, per_day=1000, per_visitor=(10, 3))
+    for _ in range(3):
+        assert client.post("/run", headers=visitor("200.1.1.1")).status_code == 200
+        clock.now += 61
+
+    assert client.post("/run", headers=visitor("200.1.1.1")).status_code == 429
+
+
+def test_without_trusted_visitor_only_the_global_budget_applies(clock):
+    # Sem o Worker na frente, o cabeçalho de IP é escrito por quem chama: o
+    # limite por visitante fica desligado (per_visitor=None) e o cabeçalho é ignorado.
+    client = client_with(clock, per_minute=3, per_day=100)
+
+    statuses = [client.post("/run", headers=visitor(f"200.1.1.{n}")).status_code for n in range(4)]
+    assert statuses == [200, 200, 200, 429]
+
+
+def test_visitor_limit_does_not_spend_the_global_budget_when_refused(clock):
+    client = client_with(clock, per_minute=3, per_day=100, per_visitor=(1, 50))
+    client.post("/run", headers=visitor("200.1.1.1"))
+    for _ in range(5):
+        client.post("/run", headers=visitor("200.1.1.1"))
+
+    assert client.post("/run", headers=visitor("189.2.2.2")).status_code == 200
+    assert client.post("/run", headers=visitor("177.3.3.3")).status_code == 200

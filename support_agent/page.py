@@ -24,9 +24,10 @@ def _visitor(request: Request) -> dict[str, str | None]:
     """De onde veio quem abriu a página.
 
     Com o domínio próprio, a conexão chega do proxy, e o endereço real vem nos
-    cabeçalhos que ele acrescenta (infra/cloudflare/worker.js). É informação
-    para saber se e de onde acessaram, não prova: quem chama o serviço direto
-    pode escrever o que quiser nesses cabeçalhos.
+    cabeçalhos que ele acrescenta (infra/cloudflare/worker.js). Com
+    PROXY_SECRET definida, só o Worker alcança o servidor, e o IP é o que o
+    Cloudflare viu. Sem ela (na própria máquina), quem chama o servidor pode
+    escrever o que quiser nesses cabeçalhos.
     """
     headers = request.headers
     forwarded = headers.get("x-forwarded-for", "").split(",")[0].strip()

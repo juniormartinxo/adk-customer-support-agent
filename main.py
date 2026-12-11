@@ -24,7 +24,7 @@ load_dotenv(ROOT / ".env")
 from fastapi import FastAPI  # noqa: E402
 from google.adk.cli.fast_api import get_fast_api_app  # noqa: E402
 
-from support_agent.access import PageRoutesOnly, RequirePassword  # noqa: E402
+from support_agent.access import PageRoutesOnly, RequirePassword, RequireProxy  # noqa: E402
 from support_agent.config import load_server_settings  # noqa: E402
 from support_agent.limits import UsageBudget  # noqa: E402
 from support_agent.observability import configure_logging, configure_telemetry  # noqa: E402
@@ -58,6 +58,12 @@ def create_app() -> FastAPI:
             UsageBudget,
             per_minute=settings.requests_per_minute,
             per_day=settings.requests_per_day,
+            # Por IP só quando o IP vem do Worker, e não de quem chama.
+            per_visitor=(
+                (settings.requests_per_visitor_per_minute, settings.requests_per_visitor_per_day)
+                if settings.proxy_secret
+                else None
+            ),
         )
         # Sem a interface do ADK, só as rotas da página. Ver support_agent/access.py.
         app.add_middleware(PageRoutesOnly)
@@ -65,6 +71,9 @@ def create_app() -> FastAPI:
         # Na frente de tudo, API e lista de rotas inclusive: sem a senha, 401
         # em qualquer caminho, sem revelar quais existem.
         app.add_middleware(RequirePassword, password=settings.access_password)
+    if settings.proxy_secret:
+        # A mais externa: sem o segredo do Worker, nem a senha é conferida.
+        app.add_middleware(RequireProxy, secret=settings.proxy_secret)
     # De novo depois do app, para valer sobre handlers que o ADK tenha criado.
     configure_logging()
     if not settings.access_password:

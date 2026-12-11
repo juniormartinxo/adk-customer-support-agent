@@ -470,3 +470,22 @@ só mais um dado pessoal sem uso.
 quando lê o rodapé. Para uma demonstração enviada a avaliadores, com o registro
 mínimo e prazo definido, foi o suficiente. Não há como saber qual avaliador
 abriu a página, só que alguém abriu.
+
+### 47. Só o Worker alcança o servidor, e o limite passa a ser também por visitante
+
+O endereço `run.app` é público e o Worker não autentica (decisão 33). Quem o
+chamava direto pulava o Worker e escrevia o próprio `X-Visitor-IP`: o log de
+acesso não provava nada, e não dava para limitar o uso por visitante. Agora o
+Worker manda um segredo (`PROXY_SECRET`, guardado no Secret Manager e no
+Cloudflare) no cabeçalho `X-Proxy-Secret`, descartando qualquer valor que o
+visitante tenha mandado nele. Com a variável definida, o servidor responde 403
+a quem não traz o segredo, antes até de conferir a senha (`RequireProxy`, em
+`support_agent/access.py`, comparação em tempo constante). Com o IP confiável,
+o orçamento da decisão 42 ganha um segundo nível, por IP: 10 requisições por
+minuto e 60 por dia. Uma pessoa só não esgota mais o orçamento de todos.
+**Custo:** mais um segredo, em dois fornecedores, que precisa ser trocado nos
+dois juntos; a ordem do deploy importa (o Worker com o segredo antes do
+servidor, senão tudo responde 403). O Cloudflare continua vendo todo o tráfego.
+Visitantes atrás do mesmo IP (uma empresa, uma rede móvel) dividem o limite. O
+limite global continua sendo a defesa do saldo: quem troca de IP passa pelo
+limite por visitante, mas não pelo global.

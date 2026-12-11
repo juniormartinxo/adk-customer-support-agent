@@ -85,3 +85,11 @@ def test_access_password_is_not_in_repr():
 
     assert settings.access_password == "senha-longa"
     assert "senha-longa" not in repr(settings)
+
+
+def test_proxy_secret_is_read_and_hidden_from_repr():
+    settings = load_server_settings({"PROXY_SECRET": " segredo-do-worker "})
+
+    assert settings.proxy_secret == "segredo-do-worker"
+    assert "segredo-do-worker" not in repr(settings)
+    assert load_server_settings({}).proxy_secret is None

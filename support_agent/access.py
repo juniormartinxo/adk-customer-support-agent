@@ -1,6 +1,7 @@
 """Quem alcança o quê quando o servidor fica exposto na internet.
 
-Duas travas, ambas middleware ASGI na frente de todas as rotas:
+Três travas, todas middleware ASGI na frente de todas as rotas:
+- RequireProxy: só passa quem veio pelo Worker do Cloudflare;
 - RequirePassword: a senha de acesso;
 - PageRoutesOnly: só as rotas que a página usa ficam abertas.
 
@@ -65,6 +66,34 @@ class RequirePassword:
             return False
         # Tempo constante: a demora da resposta não revela quantos caracteres batem.
         return bool(separator) and secrets.compare_digest(password, self._password)
+
+
+class RequireProxy:
+    """Middleware ASGI: só atende quem chegou pelo Worker do Cloudflare.
+
+    O endereço run.app do Cloud Run é público. Quem o chamava direto pulava o
+    Worker e escrevia o próprio X-Visitor-IP, o IP que vai para o log e que o
+    limite por visitante usa. O Worker manda um segredo em X-Proxy-Secret
+    (infra/cloudflare/worker.js); sem ele, 403. Fica na frente da senha.
+    """
+
+    def __init__(self, app: ASGIApp, secret: str) -> None:
+        if not secret:
+            raise ValueError("empty proxy secret")
+        self._app = app
+        self._secret = secret.encode()
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self._app(scope, receive, send)
+            return
+        received = Headers(scope=scope).get("x-proxy-secret", "").encode()
+        if secrets.compare_digest(received, self._secret):
+            await self._app(scope, receive, send)
+        elif scope["type"] == "http":
+            await _plain(403, "Acesse a demonstração pelo endereço dela.")(scope, receive, send)
+        else:
+            await send({"type": "websocket.close", "code": 1008})
 
 
 # O tamanho do campo de mensagem em web/index.html (maxlength).

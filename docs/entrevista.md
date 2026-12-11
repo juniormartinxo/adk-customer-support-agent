@@ -105,7 +105,7 @@ token fica fora do `repr` do objeto (`support_agent/config.py:31`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
 tempo constante (`api_mock/main.py:202`), e a senha de acesso ao
-servidor segue as mesmas regras (`support_agent/access.py:67`).
+servidor segue as mesmas regras (`support_agent/access.py:68`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
 
@@ -157,7 +157,7 @@ tudo isso é pulado (`tests/conftest.py:42`).
 
 Cada chamada ao modelo tem prazo e nova tentativa
 (`support_agent/agent.py:83`); o prazo vem de `MODEL_TIMEOUT_S`
-(`support_agent/config.py:123`). Se ainda assim falhar, um callback
+(`support_agent/config.py:134`). Se ainda assim falhar, um callback
 devolve uma frase educada ao cliente e registra o erro no log
 (`support_agent/guards.py:75`). Isso entrou depois de um caso
 real: durante o desenvolvimento, um modelo sobrecarregado deixou a conversa
@@ -170,20 +170,20 @@ Com a interface do ADK desligada, como em produção, só conversar. O app do
 ADK cria 33 rotas, entre elas as de listar, ler, alterar
 e apagar a sessão de qualquer usuário. A página usa três, e um middleware atende
 só essas, por método e caminho inteiro
-(`support_agent/access.py:144`); o resto responde 404. É lista do que fica,
+(`support_agent/access.py:173`); o resto responde 404. É lista do que fica,
 não do que sai: uma rota nova numa versão futura do ADK já nasce fechada. Ele
-fica por dentro da senha (`main.py:63`), então quem não
+fica por dentro da senha (`main.py:69`), então quem não
 tem a senha recebe 401 em qualquer caminho. O teste monta o app real do ADK e
 confere cada rota que ele cria
 (`tests/unit/test_page_routes_only.py:95`).
 E se alguém publicar sem `WEB_UI`? A interface do ADK fica desligada, porque o
-padrão é o fechado (`support_agent/config.py:90`), e com a senha
+padrão é o fechado (`support_agent/config.py:95`), e com a senha
 definida o servidor nem sobe com `WEB_UI=true`
 (`tests/unit/test_config.py:76`).
 
 E o corpo? A criação de sessão do ADK aceita um histórico inteiro, com
 respostas de tool que nunca rodaram, e o `/run` aceita `state_delta`. A trava só
-deixa passar o que a página manda (`support_agent/access.py:91`).
+deixa passar o que a página manda (`support_agent/access.py:120`).
 Isso eu não vi de primeira: escrevi na decisão 39 que o id da sessão vinha do
 servidor, e uma revisão independente mostrou que o cliente podia escolher. Os
 testes de cada campo recusado estão em
@@ -194,17 +194,27 @@ testes de cada campo recusado estão em
 Não mais do que o orçamento. Cada mensagem tem um teto de 8 chamadas ao modelo
 (`main.py:51`); sem isso, o padrão do ADK
 é 500. E o servidor inteiro aceita 20 requisições por minuto e 300 por dia
-(`support_agent/limits.py:40`), contadas em janelas deslizantes. O limite
+(`support_agent/limits.py:44`), contadas em janelas deslizantes. O limite
 é global, e não por visitante, de propósito: a senha é uma só e o IP pode ser
 forjado por quem chama o `run.app` direto. O preço é que um abusador derruba a
 demonstração para todos até a janela andar
-(`tests/unit/test_limits.py:68`).
+(`tests/unit/test_limits.py:72`).
 
 ## 18. A página tem Content-Security-Policy? Com script inline?
 
 Tem, sem `unsafe-inline`. O script e o estilo são liberados pelo hash do
 conteúdo, calculado do próprio arquivo quando o servidor sobe
-(`support_agent/page.py:48`); um script injetado teria outro hash. A
+(`support_agent/page.py:49`); um script injetado teria outro hash. A
 página só fala com o próprio servidor e não pode ser enquadrada por outro site,
 o que impede induzir um clique em Confirmar por baixo de outra página
 (`tests/unit/test_page.py:122`).
+
+## 19. O IP que você registra é confiável? Dá para limitar por pessoa?
+
+Agora é. O endereço `run.app` do Cloud Run é público, e quem o chamava direto
+escolhia o IP do log. O Worker do Cloudflare passou a mandar um segredo, e o
+servidor recusa quem não o traz, antes até da senha
+(`support_agent/access.py:71`). Com o IP confiável, o orçamento ganhou
+um nível por IP (`support_agent/limits.py:67`), que só liga quando o
+segredo está configurado (`main.py:64`). O global continua: quem
+troca de IP escapa do limite por visitante, não do saldo.

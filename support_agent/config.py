@@ -83,6 +83,11 @@ class ServerSettings:
     # Orçamento de requisições à API, do servidor inteiro (support_agent/limits.py).
     requests_per_minute: int
     requests_per_day: int
+    # Por IP de visitante; só vale com proxy_secret, quando o IP é confiável.
+    requests_per_visitor_per_minute: int
+    requests_per_visitor_per_day: int
+    # Segredo que o Worker do Cloudflare manda; com ele, o run.app direto é recusado.
+    proxy_secret: str | None = field(repr=False)
     # Teto de chamadas ao modelo em uma mensagem; o padrão do ADK é 500.
     max_model_calls_per_message: int
 
@@ -106,6 +111,12 @@ def load_server_settings(env: Mapping[str, str] | None = None) -> ServerSettings
         access_password=password,
         requests_per_minute=_number(env, "API_REQUESTS_PER_MINUTE", "20", int),
         requests_per_day=_number(env, "API_REQUESTS_PER_DAY", "300", int),
+        # Uma conversa de demonstração tem perto de 10 mensagens.
+        requests_per_visitor_per_minute=_number(
+            env, "API_REQUESTS_PER_VISITOR_PER_MINUTE", "10", int
+        ),
+        requests_per_visitor_per_day=_number(env, "API_REQUESTS_PER_VISITOR_PER_DAY", "60", int),
+        proxy_secret=env.get("PROXY_SECRET", "").strip() or None,
         # Nos eval sets, cada mensagem usa uma tool: duas chamadas ao modelo.
         # Pedir o reembolso usa duas tools antes da confirmação: três. 8 dá
         # folga e corta um modelo que entre em laço chamando tools.
