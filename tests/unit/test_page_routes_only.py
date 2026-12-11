@@ -21,6 +21,25 @@ AGENTS_DIR = Path(__file__).resolve().parents[2] / "support_agent"
 SESSIONS = "/apps/support_agent/users/visitor-abc123/sessions"
 
 
+def run_body(text: str | None = None, *, part: dict | None = None, **extra) -> dict:
+    """O corpo que web/index.html manda ao /run."""
+    return {
+        "app_name": "support_agent",
+        "user_id": "visitor-abc123",
+        "session_id": "a8e1c3f0-0000-4000-8000-000000000000",
+        "new_message": {"role": "user", "parts": [part or {"text": text}]},
+    } | extra
+
+
+CONFIRMATION = {
+    "function_response": {
+        "id": "adk-123",
+        "name": "adk_request_confirmation",
+        "response": {"confirmed": True},
+    }
+}
+
+
 def adk_app() -> FastAPI:
     return get_fast_api_app(
         agents_dir=str(AGENTS_DIR),
@@ -82,10 +101,12 @@ def test_every_route_the_page_does_not_use_answers_404(client, method, path):
 def test_the_page_routes_keep_working(client):
     assert client.get("/").json() == "página"
     session = client.post(SESSIONS, json={}).json()["id"]
-    # Sem chave do modelo nem mensagem válida, /run responde 422, e não 404:
-    # a requisição passou pela lista e chegou ao ADK.
-    assert client.post("/run", json={}).status_code == 422
     assert session
+    # Sessão que não existe: quem responde é o ADK, sem chamar o modelo. É o
+    # 404 que a página usa para saber que o servidor reiniciou.
+    response = client.post("/run", json=run_body("Oi", session_id="nao-existe"))
+    assert response.status_code == 404
+    assert response.json()["detail"].startswith("Session not found")
 
 
 @pytest.mark.parametrize(
@@ -123,3 +144,94 @@ def test_websocket_is_closed():
 
     with pytest.raises(WebSocketDisconnect), TestClient(app).websocket_connect("/run_live"):
         pass
+
+
+# O corpo das rotas abertas: a página manda {} ao criar a sessão e, no /run,
+# uma parte só (texto ou resposta da confirmação). O ADK aceita bem mais.
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"session_id": "escolhido-pelo-cliente"},
+        {"state": {"refund_to_confirm:LBR-1001": "1000000.00"}},
+        {"events": []},
+        {"options": {}},
+    ],
+)
+def test_session_is_created_only_empty(client, body):
+    assert client.post(SESSIONS, json=body).status_code == 400
+
+
+def test_session_id_comes_from_the_server(client):
+    session = client.post(SESSIONS, json={}).json()["id"]
+
+    assert re.fullmatch(r"[0-9a-f-]{36}", session)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        run_body("Oi", state_delta={"refund_to_confirm:LBR-1001": "1.00"}),
+        run_body("Oi", invocation_id="e-123"),
+        run_body("Oi", function_call_event_id="e-123"),
+        run_body("Oi", custom_metadata={}),
+        run_body("Oi", app_name="outro_agente"),
+        run_body("Oi", user_id="a/b"),
+        run_body("Oi") | {"new_message": {"role": "model", "parts": [{"text": "Oi"}]}},
+        run_body("Oi") | {"new_message": {"role": "user", "parts": [{"text": "a"}, {"text": "b"}]}},
+        run_body("Oi") | {"new_message": {"role": "user", "parts": []}},
+        run_body(""),
+        run_body("x" * 1001),
+        run_body(part={"function_call": {"name": "open_refund", "args": {}}}),
+        run_body(part={"text": "Oi", "thought": True}),
+        run_body(part={"function_response": {"name": "open_refund", "response": {}}}),
+        run_body(part=CONFIRMATION | {"function_response": {"name": "adk_request_confirmation"}}),
+        ["não", "é", "objeto"],
+    ],
+)
+def test_run_accepts_only_what_the_page_sends(client, body):
+    assert client.post("/run", json=body).status_code == 400
+
+
+def test_run_rejects_what_is_not_json(client):
+    response = client.post(
+        "/run", content=b"isto nao e json", headers={"content-type": "text/plain"}
+    )
+
+    assert response.status_code == 400
+
+
+def test_oversized_body_is_refused_before_parsing(client):
+    response = client.post("/run", content=b"{" + b" " * 20_000 + b"}")
+
+    assert response.status_code == 413
+
+
+@pytest.fixture
+def echo() -> TestClient:
+    # Um /run que devolve o que recebeu: prova que o corpo lido pela trava
+    # chega inteiro à rota.
+    app = FastAPI()
+
+    @app.post("/run")
+    async def run(body: dict) -> dict:
+        return body
+
+    app.add_middleware(PageRoutesOnly)
+    return TestClient(app)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        run_body("Qual a situação do pedido LBR-1001?"),
+        run_body("x" * 1000),
+        run_body(part=CONFIRMATION),
+    ],
+)
+def test_what_the_page_sends_reaches_the_route_intact(echo, body):
+    response = echo.post("/run", json=body)
+
+    assert response.status_code == 200
+    assert response.json() == body

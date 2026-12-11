@@ -105,7 +105,7 @@ token fica fora do `repr` do objeto (`support_agent/config.py:31`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
 tempo constante (`api_mock/main.py:200`), e a senha de acesso ao
-servidor segue as mesmas regras (`support_agent/access.py:64`).
+servidor segue as mesmas regras (`support_agent/access.py:67`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
 
@@ -170,13 +170,21 @@ Com a interface do ADK desligada, como em produção, só conversar. O app do
 ADK cria 33 rotas, entre elas as de listar, ler, alterar
 e apagar a sessão de qualquer usuário. A página usa três, e um middleware atende
 só essas, por método e caminho inteiro
-(`support_agent/access.py:69`); o resto responde 404. É lista do que fica,
+(`support_agent/access.py:144`); o resto responde 404. É lista do que fica,
 não do que sai: uma rota nova numa versão futura do ADK já nasce fechada. Ele
 fica por dentro da senha (`main.py:54`), então quem não
 tem a senha recebe 401 em qualquer caminho. O teste monta o app real do ADK e
 confere cada rota que ele cria
-(`tests/unit/test_page_routes_only.py:76`).
+(`tests/unit/test_page_routes_only.py:95`).
 E se alguém publicar sem `WEB_UI`? A interface do ADK fica desligada, porque o
 padrão é o fechado (`support_agent/config.py:85`), e com a senha
 definida o servidor nem sobe com `WEB_UI=true`
 (`tests/unit/test_config.py:76`).
+
+E o corpo? A criação de sessão do ADK aceita um histórico inteiro, com
+respostas de tool que nunca rodaram, e o `/run` aceita `state_delta`. A trava só
+deixa passar o que a página manda (`support_agent/access.py:91`).
+Isso eu não vi de primeira: escrevi na decisão 39 que o id da sessão vinha do
+servidor, e uma revisão independente mostrou que o cliente podia escolher. Os
+testes de cada campo recusado estão em
+`tests/unit/test_page_routes_only.py:193`.

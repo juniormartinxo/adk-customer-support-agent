@@ -358,8 +358,8 @@ confere cada rota que ele cria.
 **Custo:** a página e a lista precisam andar juntas; uma chamada nova em
 `web/index.html` exige uma linha na lista. O `/run` aberto continua aceitando
 qualquer `user_id` e `session_id`: quem souber o id de sessão de outro
-visitante pode escrever nela. O id é um UUID aleatório criado pelo servidor e,
-sem as rotas de listagem, não há como descobri-lo pela API.
+visitante pode escrever nela. O id é um UUID aleatório criado pelo servidor
+(decisão 41) e, sem as rotas de listagem, não há como descobri-lo pela API.
 
 ### 40. Fechado por padrão: sem `WEB_UI`, sem interface do ADK
 
@@ -374,3 +374,25 @@ do ADK não vai junto. A leitura das duas variáveis saiu de `main.py` para
 **Custo:** quem roda sem o `.env.example` precisa pôr `WEB_UI=true` para ver a
 interface do ADK. E não dá mais para mostrar a interface do ADK atrás da senha,
 nem de propósito; para isso, só na própria máquina.
+
+### 41. O corpo das rotas abertas também é conferido
+
+Fechar rotas não bastava. A criação de sessão do ADK aceita `session_id`,
+`state` e `events`: quem tem a senha escolhia o id da sessão e começava a
+conversa com um histórico inventado, por exemplo uma resposta de
+`check_refund_eligibility` com R$ 1.000.000,00 que nunca rodou. O `/run` aceita
+`state_delta`, que escreve no estado da sessão, e campos para retomar uma
+execução (`invocation_id`, `function_call_event_id`). A falha foi achada por
+uma revisão independente depois da decisão 39, que afirmava, sem conferir, que
+o id da sessão vinha sempre do servidor. Agora a mesma trava confere o corpo:
+a criação de sessão só aceita `{}`, e o `/run` só os quatro campos que a página
+manda, com uma parte só, do usuário: texto de até 1000 caracteres (o
+`maxlength` do campo) ou a resposta da confirmação. O resto recebe 400, e corpo
+acima de 16 KB recebe 413 sem ser lido inteiro. O reembolso não estava em
+risco, porque `open_refund` roda a regra de novo e exige a confirmação
+(decisões 2 e 5); o que estava em risco era o agente afirmar ao cliente algo
+que não aconteceu, e a memória do serviço, com um `state` de 20 MB por sessão.
+**Custo:** a trava conhece o formato das mensagens da página e precisa mudar
+junto com ela; os corpos que o navegador manda foram conferidos contra a trava
+uma vez, à mão, e não há teste automático do navegador. Mensagens acima de
+1000 caracteres, que a página já não deixava digitar, são recusadas.
