@@ -3,7 +3,7 @@
 Faz o papel do sistema que o agente consulta. Guarda tudo em memória e gera os
 pedidos com datas relativas ao dia de hoje, para os cenários não vencerem.
 
-Rodar: uv run uvicorn api_mock.main:criar_app --factory --port 8001
+Rodar: uv run python -m api_mock  (porta 8001; logs em JSON)
 
 Falhas simuladas, lidas do ambiente a cada requisição (frações de 0 a 1):
   MOCK_TAXA_5XX      responde 503 sem processar
@@ -16,9 +16,11 @@ Falhas simuladas, lidas do ambiente a cada requisição (frações de 0 a 1):
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import random
 import secrets
+import time
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
@@ -27,6 +29,10 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from atendimento.observabilidade import CABECALHO_CORRELATION_ID, conversa
+
+logger = logging.getLogger(__name__)
 
 
 class ReembolsoEntrada(BaseModel):
@@ -201,6 +207,26 @@ def criar_app(token: str | None = None, hoje: Callable[[], date] = date.today) -
         resposta = await call_next(request)
         if sorteio < limite_timeout:
             await asyncio.sleep(float(os.environ.get("MOCK_ATRASO_TIMEOUT_S", "10")))
+        return resposta
+
+    # Declarado por último, este middleware é o mais externo: registra também
+    # as respostas de falha simulada.
+    @app.middleware("http")
+    async def registrar_requisicao(request: Request, call_next):
+        inicio = time.perf_counter()
+        # O id vem de fora: é truncado antes de ir para o log.
+        recebido = request.headers.get(CABECALHO_CORRELATION_ID)
+        with conversa(recebido[:64] if recebido else None):
+            resposta = await call_next(request)
+            logger.info(
+                "requisição atendida",
+                extra={
+                    "metodo": request.method,
+                    "caminho": request.url.path,
+                    "status": resposta.status_code,
+                    "duracao_ms": round((time.perf_counter() - inicio) * 1000, 1),
+                },
+            )
         return resposta
 
     @app.get("/healthz")

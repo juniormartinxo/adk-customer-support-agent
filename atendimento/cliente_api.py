@@ -17,12 +17,23 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import time
 from collections.abc import Awaitable, Callable
 from decimal import Decimal
 from typing import Any
 from urllib.parse import quote
 
 import httpx
+from opentelemetry.trace import Span, SpanKind, StatusCode
+
+from .observabilidade import (
+    CABECALHO_CORRELATION_ID,
+    DURACAO_API,
+    ERROS_API,
+    RETRIES_API,
+    correlation_id_atual,
+    tracer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +118,12 @@ class ClienteApi:
 
     async def consultar_pedido(self, pedido_id: str) -> dict[str, Any]:
         # quote: o id vem do modelo; não pode virar outro caminho ("../admin").
-        return await self._requisitar("GET", f"/pedidos/{quote(pedido_id, safe='')}")
+        return await self._requisitar(
+            "consultar_pedido",
+            "GET",
+            "/pedidos/{pedido_id}",
+            f"/pedidos/{quote(pedido_id, safe='')}",
+        )
 
     async def abrir_reembolso(
         self, pedido_id: str, motivo: str, valor: Decimal, chave_idempotencia: str
@@ -115,7 +131,9 @@ class ClienteApi:
         if not chave_idempotencia:
             raise ValueError("abrir_reembolso exige chave de idempotência")
         return await self._requisitar(
+            "abrir_reembolso",
             "POST",
+            "/reembolsos",
             "/reembolsos",
             json={"pedido_id": pedido_id, "motivo": motivo, "valor": str(valor)},
             headers={"Idempotency-Key": chave_idempotencia},
@@ -123,13 +141,55 @@ class ClienteApi:
 
     async def _requisitar(
         self,
+        operacao: str,
         metodo: str,
+        rota: str,
         caminho: str,
         *,
         json: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        """Envolve a chamada em um span e registra duração e erro por operação.
+
+        As métricas levam a operação e a rota com o parâmetro por nome
+        ("/pedidos/{pedido_id}"), nunca o caminho real: evita cardinalidade alta
+        e não põe id de pedido em métrica.
+        """
+        inicio = time.perf_counter()
+        resultado = "ok"
+        # record_exception=False: a mensagem do erro traz o detalhe dado pela API
+        # e não deve ir parar no span.
+        with tracer.start_as_current_span(
+            f"{metodo} {rota}",
+            kind=SpanKind.CLIENT,
+            attributes={"atendimento.operacao": operacao},
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            try:
+                return await self._tentar(operacao, metodo, caminho, json, headers, span)
+            except ErroApi as erro:
+                resultado = erro.codigo
+                ERROS_API.add(1, {"operacao": operacao, "codigo": erro.codigo})
+                span.set_status(StatusCode.ERROR, erro.codigo)
+                raise
+            finally:
+                DURACAO_API.record(
+                    time.perf_counter() - inicio, {"operacao": operacao, "resultado": resultado}
+                )
+
+    async def _tentar(
+        self,
+        operacao: str,
+        metodo: str,
+        caminho: str,
+        json: dict[str, Any] | None,
+        headers: dict[str, str] | None,
+        span: Span,
+    ) -> dict[str, Any]:
         cabecalhos = {"Authorization": f"Bearer {self._token}"} | (headers or {})
+        if correlation_id := correlation_id_atual():
+            cabecalhos[CABECALHO_CORRELATION_ID] = correlation_id
         # Um cliente por chamada: simples e sem estado preso a um event loop.
         # O custo é não reaproveitar conexão entre chamadas de tools.
         async with httpx.AsyncClient(
@@ -142,15 +202,19 @@ class ClienteApi:
                 except httpx.TransportError as erro:
                     # Timeout, conexão recusada, conexão caída: sem resposta HTTP.
                     motivo = type(erro).__name__
+                    rotulo = "timeout" if isinstance(erro, httpx.TimeoutException) else "rede"
                     status = None
                 else:
                     if resposta.status_code not in STATUS_TRANSITORIOS:
+                        span.set_attribute("atendimento.tentativas", tentativa)
                         return self._interpretar(resposta, tentativa)
                     motivo = f"HTTP {resposta.status_code}"
+                    rotulo = f"http_{resposta.status_code}"
                     status = resposta.status_code
                     espera_pedida = _retry_after(resposta)
 
                 if tentativa == self._max_tentativas:
+                    span.set_attribute("atendimento.tentativas", tentativa)
                     raise ErroIndisponivel(
                         f"a API não respondeu após {tentativa} tentativas ({motivo})",
                         tentativas=tentativa,
@@ -158,11 +222,12 @@ class ClienteApi:
                     )
 
                 espera = self._espera(tentativa, espera_pedida)
+                RETRIES_API.add(1, {"operacao": operacao, "motivo": rotulo})
+                span.add_event("retry", {"tentativa": tentativa, "motivo": rotulo})
                 logger.warning(
                     "falha transitória na API, nova tentativa",
                     extra={
-                        "metodo": metodo,
-                        "caminho": caminho,
+                        "operacao": operacao,
                         "tentativa": tentativa,
                         "motivo": motivo,
                         "espera_s": round(espera, 3),

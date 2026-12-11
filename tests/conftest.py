@@ -1,6 +1,26 @@
+import io
+import json
+import logging
 import os
 
 import pytest
+from opentelemetry import metrics, trace
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+from atendimento.observabilidade import FormatadorJson
+
+# Os provedores globais do OpenTelemetry só podem ser definidos uma vez por
+# processo. Nos testes eles guardam tudo em memória.
+_leitor_de_metricas = InMemoryMetricReader()
+_exportador_de_spans = InMemorySpanExporter()
+metrics.set_meter_provider(MeterProvider(metric_readers=[_leitor_de_metricas]))
+_provedor_de_traces = TracerProvider()
+_provedor_de_traces.add_span_processor(SimpleSpanProcessor(_exportador_de_spans))
+trace.set_tracer_provider(_provedor_de_traces)
 
 
 def pytest_collection_modifyitems(config, items):
@@ -11,3 +31,47 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "requer_chave_api" in item.keywords:
             item.add_marker(pular)
+
+
+class Metricas:
+    def total(self, nome: str, **atributos) -> float:
+        """Soma (ou contagem, em histograma) dos pontos com esses atributos."""
+        dados = _leitor_de_metricas.get_metrics_data()
+        total = 0.0
+        for recurso in dados.resource_metrics if dados else []:
+            for escopo in recurso.scope_metrics:
+                for metrica in escopo.metrics:
+                    if metrica.name != nome:
+                        continue
+                    for ponto in metrica.data.data_points:
+                        if atributos.items() <= dict(ponto.attributes).items():
+                            total += getattr(ponto, "value", None) or getattr(ponto, "count", 0)
+        return total
+
+
+@pytest.fixture
+def metricas() -> Metricas:
+    return Metricas()
+
+
+@pytest.fixture
+def spans():
+    _exportador_de_spans.clear()
+    return _exportador_de_spans.get_finished_spans
+
+
+@pytest.fixture
+def logs_json():
+    """Captura o que o formatador JSON escreveria e devolve já decodificado."""
+    saida = io.StringIO()
+    handler = logging.StreamHandler(saida)
+    handler.setFormatter(FormatadorJson())
+    raiz = logging.getLogger()
+    nivel_anterior = raiz.level
+    raiz.addHandler(handler)
+    raiz.setLevel(logging.DEBUG)
+    try:
+        yield lambda: [json.loads(linha) for linha in saida.getvalue().splitlines()]
+    finally:
+        raiz.removeHandler(handler)
+        raiz.setLevel(nivel_anterior)
