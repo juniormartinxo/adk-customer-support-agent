@@ -154,7 +154,7 @@ done
 # 3. Imagem. Antes de enviar, confira que nenhum .env está na lista.
 gcloud meta list-files-for-upload | grep -E '(^|/)\.env'   # só .env.example
 gcloud artifacts repositories create atendimento --repository-format=docker --location=$REGIAO
-export IMAGEM=$REGIAO-docker.pkg.dev/$PROJETO/support_agent/app:$(git rev-parse --short HEAD)
+export IMAGEM=$REGIAO-docker.pkg.dev/$PROJETO/atendimento/app:$(git rev-parse --short HEAD)
 gcloud builds submit --region $REGIAO --tag $IMAGEM .
 
 # 4. API mock: pública, protegida pelo bearer token, com dados fictícios.
