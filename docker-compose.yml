@@ -1,0 +1,46 @@
+# Sobe o agente e a API mock a partir da mesma imagem.
+#
+#   docker compose up --build
+#   interface: http://localhost:8080
+#
+# As variáveis vêm de .env e de .env.local (o segundo vence). Os dois ficam fora
+# do git. Obrigatórias: GOOGLE_API_KEY e API_TOKEN.
+
+x-arquivos-de-ambiente: &arquivos-de-ambiente
+  - path: .env
+    required: false
+  - path: .env.local
+    required: false
+
+services:
+  api-mock:
+    build: .
+    command: ["python", "-m", "api_mock"]
+    env_file: *arquivos-de-ambiente
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8001"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8001/healthz', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  agente:
+    build: .
+    env_file: *arquivos-de-ambiente
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8080"
+      # Dentro da rede do compose a API é alcançada pelo nome do serviço.
+      API_BASE_URL: http://api-mock:8001
+    ports:
+      # Só na máquina local. Para expor na rede, troque por "8080:8080".
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api-mock:
+        condition: service_healthy

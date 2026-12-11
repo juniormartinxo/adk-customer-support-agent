@@ -1,0 +1,12 @@
+# Só entra na imagem o que o Dockerfile copia; isto evita mandar o resto ao build.
+.git
+.venv
+.env
+.env.*
+!.env.example
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.adk
+tests
+docs/*.md

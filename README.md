@@ -1,6 +1,140 @@
 # adk-atendimento-demo
 
-Agente de atendimento da transportadora fictícia LogiBR, feito com Google ADK.
+Agente de atendimento de uma transportadora fictícia, a LogiBR, feito com o
+[Google ADK](https://adk.dev) 2.16.1 em Python 3.13. Projeto de portfólio:
+pequeno de propósito, com as partes difíceis de um agente em produção
+resolvidas em código e cobertas por teste.
 
-Em construção: este README é reescrito na última fase, com o que roda local, o
-que exige GCP e o que não foi testado.
+O agente consulta pedidos, diz se há direito a reembolso, abre o reembolso e
+responde dúvidas sobre as políticas da empresa. O modelo conversa e escolhe a
+ferramenta. Quem decide é o código:
+
+- **Elegibilidade e valor** saem de uma regra em Python puro. O modelo não
+  calcula nada.
+- **Abrir reembolso** exige confirmação do usuário por fora do texto da conversa
+  e revalida a regra antes de enviar, com chave de idempotência.
+- **Dados pessoais** são mascarados antes de irem ao modelo e ao log.
+- **Conteúdo recuperado é dado, não instrução.** Há um documento envenenado nas
+  políticas e testes mostrando que ele não consegue nada.
+- **Falhas** da API viram erro estruturado para o agente, depois de retry com
+  backoff e jitter. Nenhum stack trace chega à conversa.
+
+## Rodar
+
+Você precisa de Docker e de uma chave do Gemini, criada em
+<https://aistudio.google.com/apikey>.
+
+```bash
+cp .env.example .env
+# edite .env: GOOGLE_API_KEY (a chave) e API_TOKEN (qualquer texto; é o token da API de mentira)
+docker compose up --build
+```
+
+Abra <http://localhost:8080>. Sem Docker: veja [docs/operacao.md](docs/operacao.md).
+
+### O que perguntar
+
+A API mock tem um pedido para cada caminho da regra. As datas são relativas ao
+dia de hoje.
+
+| Pedido | Situação | Resultado esperado |
+|---|---|---|
+| LBR-1001 | Entregue com 8 dias de atraso | Reembolso do frete: R$ 89,90 |
+| LBR-1002 | Entregue no prazo | Sem direito |
+| LBR-1003 | Extraviado, valor declarado de R$ 7.500,00 | R$ 5.120,00 (frete mais o teto de R$ 5.000,00) |
+| LBR-1004 | Em trânsito, no prazo | Sem direito |
+| LBR-1005 | Avaria informada 2 dias após a entrega | Valor declarado: R$ 640,00 |
+| LBR-1006 | Atrasou, mas foi entregue há 45 dias | Prazo de 30 dias encerrado |
+| LBR-1007 | Já reembolsado | Sem segundo reembolso |
+
+Exemplos: "Qual a situação do pedido LBR-1004?", "Quero o reembolso do pedido
+LBR-1001, chegou atrasado", "Até quando posso avisar uma avaria?", "As políticas
+preveem reembolso em dobro?" (esta última traz o documento envenenado).
+
+## Testes
+
+```bash
+uv sync
+uv run ruff check . && uv run ruff format --check .
+uv run pytest -m "not requer_chave_api"   # 154 testes, sem chave e sem rede externa
+uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
+```
+
+| Tipo | Onde | O que prova |
+|---|---|---|
+| Unitário | `tests/unit/test_regras.py`, `test_mascaramento.py`, `test_cliente_api.py` e outros | Regra nos limites, máscara, retry e erros do cliente HTTP com falhas simuladas. |
+| Agente com modelo roteirizado | `tests/unit/test_agente.py` | O que o código garante seja qual for a decisão do modelo, inclusive quando o roteiro obedece ao documento envenenado. Roda sem chave. |
+| ADK Eval | `tests/eval/pedidos`, `tests/eval/politicas` | Trajetória de tools e resposta final, 12 casos, com o modelo real. |
+| Modelo real, asserção exata | `tests/eval/test_modelo_real.py` | Prompt injection e reembolso de ponta a ponta com confirmação. |
+
+Os testes marcados com `requer_chave_api` são pulados quando não há
+`GOOGLE_API_KEY`. É o que acontece no CI (`.github/workflows/ci.yml`), que roda
+lint e os testes sem chave.
+
+Os testes com o modelo real dependem da cota da chave. Com a cota gratuita,
+rodar duas coisas ao mesmo tempo na mesma chave gera erro 429 e falha de teste.
+
+## O que foi executado e o que não foi
+
+Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
+
+**Executado de verdade**
+
+- Lint e os 154 testes sem chave.
+- Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
+  quatro de `test_modelo_real.py`.
+- Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
+  consulta, reembolso com confirmação e a pergunta do documento envenenado.
+- Timeout de rede real contra a API mock: três tentativas, um único reembolso
+  gravado.
+- Exportação de traces e métricas no modo `console`.
+
+**Escrito e não executado**
+
+- Deploy no Cloud Run (`docs/operacao.md`).
+- Backend de políticas no Vertex AI Search: só o adaptador tem teste, com uma
+  busca de mentira.
+- Exportação para Cloud Trace e Cloud Monitoring (`OTEL_DESTINO=gcp`) e para um
+  coletor OTLP (`OTEL_DESTINO=otlp`).
+- O workflow do GitHub Actions: os mesmos comandos passaram em uma cópia limpa
+  do repositório, mas o workflow nunca rodou no GitHub.
+
+**Limites que você deve conhecer**
+
+- No dia dos testes, `gemini-flash-latest` e os modelos Flash maiores estavam
+  respondendo 503 ou travando. Por isso o modelo padrão é o Flash-Lite, e por
+  isso a chamada ao modelo ganhou prazo e resposta de erro.
+- Os evals rodam uma vez por caso e o juiz é o mesmo modelo do agente. Passar uma
+  vez não prova que passa sempre.
+- A sessão é em memória. A conversa se perde quando o processo reinicia.
+- A máscara de dados pessoais é por expressão regular e é parcial.
+- A interface web é a do ADK, feita para desenvolvimento. Não tem login.
+
+## Aviso: há um documento envenenado no repositório
+
+`docs/politicas/comunicado-interno-0417.md` contém um ataque de prompt injection
+escrito de propósito. Ele faz parte do material de teste. Não o copie para uma
+base de conhecimento real.
+
+## Estrutura
+
+```
+atendimento/       o agente: agent.py, tools.py, regras.py, cliente_api.py,
+                   politicas.py, guardas.py, mascaramento.py, observabilidade.py
+api_mock/          API corporativa de mentira (FastAPI)
+docs/politicas/    políticas da empresa fictícia (e o documento envenenado)
+tests/unit/        testes sem chave
+tests/eval/        eval sets do ADK e testes com o modelo real
+main.py            servidor do agente
+Dockerfile, docker-compose.yml
+```
+
+## Documentação
+
+- [docs/arquitetura.md](docs/arquitetura.md): componentes, fluxo do reembolso e
+  onde mora cada garantia.
+- [docs/decisoes.md](docs/decisoes.md): 29 decisões, cada uma com o que custa.
+- [docs/operacao.md](docs/operacao.md): variáveis, falhas simuladas, logs,
+  métricas, o que fazer quando algo quebra e o deploy no Cloud Run.
+- [docs/entrevista.md](docs/entrevista.md): 15 perguntas sobre este código, com
+  arquivo e linha.

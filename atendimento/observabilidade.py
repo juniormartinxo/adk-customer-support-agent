@@ -46,7 +46,12 @@ def conversa(correlation_id: str | None) -> Iterator[None]:
 # --- logs -------------------------------------------------------------------
 
 # Atributos que todo LogRecord tem; o resto veio de `extra=` e entra no JSON.
-_CAMPOS_DO_LOGRECORD = frozenset(logging.makeLogRecord({}).__dict__) | {"message", "asctime"}
+_CAMPOS_DO_LOGRECORD = frozenset(logging.makeLogRecord({}).__dict__) | {
+    "message",
+    "asctime",
+    # O uvicorn manda a mesma mensagem outra vez, com códigos de cor do terminal.
+    "color_message",
+}
 
 
 class FormatadorJson(logging.Formatter):
@@ -157,7 +162,13 @@ def _ganchos(destino: str) -> list[Any]:
         return [
             OTelHooks(
                 span_processors=[BatchSpanProcessor(ConsoleSpanExporter())],
-                metric_readers=[PeriodicExportingMetricReader(ConsoleMetricExporter())],
+                # A cada 15 s, em vez dos 60 s padrão: no terminal, esperar um
+                # minuto pela primeira métrica parece defeito.
+                metric_readers=[
+                    PeriodicExportingMetricReader(
+                        ConsoleMetricExporter(), export_interval_millis=15_000
+                    )
+                ],
             )
         ]
 

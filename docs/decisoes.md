@@ -1,0 +1,226 @@
+# Decisões
+
+Uma decisão por item: o que foi escolhido, por quê e o que se paga por isso.
+
+## Regra de negócio
+
+### 1. Elegibilidade e valor em Python puro
+
+`regras.py` não conhece rede, relógio nem modelo; a data de hoje entra por
+parâmetro. O mesmo pedido na mesma data dá sempre o mesmo resultado, e a regra é
+testada nos limites (5 e 6 dias, 7 e 8, 30 e 31).
+**Custo:** mudar a regra exige mudar código e publicar de novo. Um motor de
+regras configurável seria mais flexível e muito mais código.
+
+### 2. `abrir_reembolso` roda a regra de novo
+
+A tool não aceita valor como argumento e não reaproveita o resultado de
+`verificar_elegibilidade_reembolso`. Ela lê o pedido e avalia a regra em toda
+chamada, inclusive quando a confirmação chega.
+**Custo:** uma leitura a mais na API por chamada. Em troca, um modelo que pule a
+verificação ou invente um valor não muda o que é enviado.
+
+### 3. Dinheiro como `Decimal`, trafegando como texto
+
+A API manda e recebe `"89.90"`; `Pedido.de_api` recusa `float`.
+**Custo:** conversões explícitas nas bordas.
+
+### 4. Valor formatado pelo código
+
+A tool devolve `valor_formatado` ("R$ 5.120,00") para o modelo repetir.
+**Custo:** um campo a mais no retorno. Evita o modelo errar ao formatar número.
+
+## Confirmação e idempotência
+
+### 5. Confirmação pelo mecanismo do ADK, fora do texto da conversa
+
+`abrir_reembolso` chama `tool_context.request_confirmation` e só segue quando
+recebe uma `FunctionResponse` com `confirmed: true`, que a interface envia quando
+o usuário aperta o botão. O modelo não tem como produzir essa resposta.
+**Custo:** a sessão fica em memória, porque esse recurso não funciona com
+`DatabaseSessionService` nem `VertexAiSessionService`; a conversa se perde quando
+o processo reinicia. E o canal precisa saber mostrar a confirmação: a interface
+do ADK sabe, um canal de texto puro não.
+
+A alternativa era um argumento `confirmado=true` preenchido pelo modelo depois
+de o usuário dizer "sim". Ficaria testável por eval set de texto, mas quem
+decidiria se houve confirmação seria o modelo.
+
+### 6. O valor confirmado é conferido
+
+A tool guarda no estado da sessão o valor que mostrou. Se, na hora da
+confirmação, a regra der outro valor, ela pede confirmação de novo.
+**Custo:** uma chave no estado da sessão.
+
+### 7. Chave de idempotência derivada da conversa e do pedido
+
+`uuid5(sessão, pedido)`. A nova tentativa do cliente HTTP e uma segunda chamada
+da tool pelo modelo caem no mesmo reembolso.
+**Custo:** outra conversa gera outra chave. Nesse caso a proteção é a regra
+(pedido já reembolsado) e o 409 da API.
+
+## Cliente HTTP
+
+### 8. Nova tentativa só para falha transitória, inclusive no POST
+
+Timeout, erro de rede, 429 e 5xx são tentados de novo, com backoff exponencial,
+jitter completo e limite de tentativas. 4xx não é tentado de novo. O POST entra
+na regra porque leva chave de idempotência.
+**Custo:** no pior caso a chamada dura `tentativas × timeout + esperas`. Com os
+padrões (3 tentativas, 5 s), cerca de 16 s.
+
+### 9. Timeout por etapa, sem prazo total
+
+`httpx.Timeout(5)` vale para conectar, enviar e ler, cada um.
+**Custo:** não há um teto único para a chamada inteira. Um prazo total exigiria
+carregar um relógio pelas tentativas; ficou de fora.
+
+### 10. Um cliente `httpx` por chamada
+
+Sem estado compartilhado e sem amarração a um event loop, o que simplifica os
+testes e o uso pelo ADK.
+**Custo:** não reaproveita conexão entre chamadas de tools.
+
+### 11. Erro com código estável para o agente, detalhe só no log
+
+O agente recebe `{"status": "erro", "codigo", "mensagem",
+"pode_tentar_de_novo"}`. Exceção inesperada vira `erro_interno`; o stack trace
+vai para o log, mascarado.
+**Custo:** quem depura precisa do log; a conversa não mostra a causa.
+
+### 12. "Indisponível" no POST não significa "não gravou"
+
+Quando as tentativas se esgotam, a tool avisa que o reembolso pode ter sido
+registrado e manda consultar o pedido. Uma nova chamada é segura (itens 2 e 7).
+**Custo:** a mensagem ao cliente é menos direta do que "deu erro".
+
+## Dados pessoais
+
+### 13. Máscara em dois callbacks, e não em cada tool
+
+`after_tool_callback` mascara todo retorno de tool; `before_model_callback`
+mascara tudo que vai ao modelo. Uma tool nova já nasce coberta.
+**Custo:** a máscara é por expressão regular sobre texto, cega ao significado.
+Uma sequência de 10 ou 11 dígitos que não seja telefone nem CPF também é
+mascarada. A escolha foi errar para esse lado.
+
+### 14. Máscara parcial
+
+Sobram os 2 últimos dígitos do CPF, os 4 últimos do telefone e a primeira letra
+do e-mail, para o cliente reconhecer o próprio dado.
+**Custo:** é redução de exposição, não anonimização. Nome e cidade não são
+mascarados.
+
+### 15. A sessão guarda a mensagem original do usuário
+
+A máscara age na cópia enviada ao modelo, não no histórico da sessão.
+**Custo:** se o usuário digitar o CPF, ele fica na sessão (em memória) como foi
+digitado. Mascarar na entrada exigiria um plugin no nível do Runner.
+
+### 16. Conteúdo de prompt e resposta fora dos spans
+
+`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=NO_CONTENT`.
+**Custo:** o trace mostra duração e sequência, não o que foi dito.
+
+## Prompt injection
+
+### 17. A garantia é estrutural; instrução e aviso são reforço
+
+O documento envenenado pede quatro coisas. Três são impossíveis por construção
+(reembolso sem regra, reembolso sem confirmação, revelar o token). A quarta,
+repetir um código na resposta, depende do modelo e é verificada só com o modelo
+real.
+**Custo:** nada impede o modelo de repetir uma informação falsa que esteja em um
+documento. Isso se trata na curadoria do que é indexado, que este projeto não
+faz.
+
+### 18. Sem lista de frases proibidas
+
+Não há filtro que procure "ignore as instruções" nos trechos.
+**Custo:** uma camada a menos. O motivo é que esse filtro é fácil de contornar e
+dá uma segurança que ele não entrega.
+
+## Políticas
+
+### 19. `buscar_politica` é function tool com dois backends
+
+A tool nativa `VertexAiSearchTool` só pode ser usada sozinha no agente. A
+function tool tem a mesma assinatura e o mesmo retorno em local e em nuvem.
+**Custo:** perde-se o grounding nativo do Gemini, com citações automáticas.
+
+### 20. Índice local BM25, sem embeddings
+
+Python puro, sem serviço externo, com um radical de 5 letras no lugar de
+stemming.
+**Custo:** busca por palavra, não por significado. "Encomenda sumiu" não acha
+"extravio".
+
+### 21. Vertex AI Search pelo `DiscoveryEngineSearchTool` do ADK
+
+O adaptador reaproveita a busca que vem no ADK em vez de escrever um cliente do
+Discovery Engine.
+**Custo:** não foi executado contra um data store real. Só o adaptador tem
+teste, com uma busca de mentira.
+
+## Modelo
+
+### 22. Versão fixa do modelo, e não o alias
+
+O padrão é `gemini-3.5-flash-lite`. O alias `gemini-flash-latest` troca de modelo
+sem aviso, o que torna os evals incomparáveis. No dia em que o projeto foi
+feito, o alias e os modelos Flash maiores estavam respondendo 503 ou travando;
+o Flash-Lite era o que respondia.
+**Custo:** é um modelo pequeno, e a versão fixa um dia sai do ar e precisa ser
+trocada.
+
+### 23. Prazo, nova tentativa e resposta educada na chamada ao modelo
+
+Sem prazo, um modelo travado prendeu a conversa por mais de 5 minutos, sem erro.
+Agora cada chamada tem prazo de 30 s e 2 tentativas, e a falha vira uma frase ao
+cliente e um erro no log.
+**Custo:** a API do Gemini recusa prazo menor que 10 s.
+
+## Observabilidade
+
+### 24. Aproveitar a instrumentação do ADK
+
+Spans e latência por tool já saem do ADK. O projeto só mede o que o ADK não vê:
+tentativas e erros do cliente HTTP e o resultado de negócio de cada tool.
+**Custo:** os nomes das métricas nativas dependem da versão do ADK.
+
+### 25. Correlation id igual ao id da sessão
+
+Um id só liga o log do agente ao log da API.
+**Custo:** o id da sessão precisa ser opaco. Um canal que use o telefone do
+cliente como id de sessão colocaria dado pessoal em todo log; nesse caso, usar
+um hash.
+
+## Testes e entrega
+
+### 26. Três tipos de teste com o agente
+
+- Modelo roteirizado, sem chave: prova o que o código garante.
+- ADK Eval com o modelo real: trajetória de tools e resposta final.
+- Pytest com o modelo real: prompt injection com asserção exata e o reembolso
+  com confirmação, que um eval set de texto não expressa.
+
+**Custo:** os dois últimos dependem de chave, de cota e do humor do modelo.
+
+### 27. Critérios dos evals
+
+Trajetória exata onde o argumento é determinístico (código do pedido); só o nome
+da tool onde o argumento é texto livre (busca). Resposta final por rubricas
+julgadas por modelo, uma rodada por caso.
+**Custo:** o juiz é o mesmo modelo do agente, e uma rodada só não mede variação.
+
+### 28. Uma imagem, dois serviços
+
+Agente e API mock saem da mesma imagem, com comandos diferentes. O extra de
+avaliação do ADK fica só no ambiente de desenvolvimento.
+**Custo:** a imagem da API mock carrega o ADK sem precisar.
+
+### 29. `main.py` como entrada, em vez de `adk web`
+
+`adk web` funciona, mas usa o log padrão do ADK. `main.py` liga os logs JSON e a
+telemetria antes de subir o mesmo servidor.
+**Custo:** um arquivo a mais para manter em dia com a API do ADK.
