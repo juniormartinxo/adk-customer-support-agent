@@ -4,6 +4,7 @@ from support_agent.config import (
     ConfigError,
     configured_model,
     load_config,
+    load_server_settings,
     model_timeout_s,
 )
 
@@ -57,3 +58,30 @@ def test_model_timeout_never_goes_below_the_api_minimum():
 
 def test_default_policies_dir_exists_in_the_repo():
     assert load_config({"API_TOKEN": "t"}).policies_dir.name == "politicas"
+
+
+def test_server_starts_closed_by_default():
+    # Sem variável nenhuma: sem a interface do ADK e, portanto, só as rotas da
+    # página (decisão 39). Um deploy que esqueça WEB_UI não abre nada.
+    settings = load_server_settings({})
+
+    assert settings.web_ui is False
+    assert settings.access_password is None
+
+
+def test_dev_ui_on_the_developer_machine():
+    assert load_server_settings({"WEB_UI": "true"}).web_ui is True
+
+
+def test_dev_ui_is_refused_on_an_exposed_server():
+    # Senha definida quer dizer servidor na internet. A interface do ADK mostra
+    # as conversas de todos e abre as rotas que a lista fecha.
+    with pytest.raises(ConfigError, match="WEB_UI"):
+        load_server_settings({"WEB_UI": "true", "ACCESS_PASSWORD": "senha-longa"})
+
+
+def test_access_password_is_not_in_repr():
+    settings = load_server_settings({"ACCESS_PASSWORD": " senha-longa "})
+
+    assert settings.access_password == "senha-longa"
+    assert "senha-longa" not in repr(settings)

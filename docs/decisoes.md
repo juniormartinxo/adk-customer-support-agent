@@ -360,3 +360,17 @@ confere cada rota que ele cria.
 qualquer `user_id` e `session_id`: quem souber o id de sessão de outro
 visitante pode escrever nela. O id é um UUID aleatório criado pelo servidor e,
 sem as rotas de listagem, não há como descobri-lo pela API.
+
+### 40. Fechado por padrão: sem `WEB_UI`, sem interface do ADK
+
+Até aqui `WEB_UI` valia `true` quando ausente. Em produção ela está `false`,
+mas um deploy que esquecesse a variável subiria a interface do ADK, que mostra
+as conversas de todos, e com ela as rotas de desenvolvimento (escrita e execução
+de evals, `POST /config/telemetry`) e todas as que a lista da decisão 39 fecha.
+Agora o padrão é `false`, e o servidor se recusa a subir com `WEB_UI=true` e
+`ACCESS_PASSWORD` definida: senha quer dizer servidor na internet, e a interface
+do ADK não vai junto. A leitura das duas variáveis saiu de `main.py` para
+`load_server_settings` (`support_agent/config.py`), onde tem teste.
+**Custo:** quem roda sem o `.env.example` precisa pôr `WEB_UI=true` para ver a
+interface do ADK. E não dá mais para mostrar a interface do ADK atrás da senha,
+nem de propósito; para isso, só na própria máquina.

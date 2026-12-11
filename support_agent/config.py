@@ -74,6 +74,31 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
     )
 
 
+@dataclass(frozen=True)
+class ServerSettings:
+    """Como o servidor de main.py fica exposto."""
+
+    web_ui: bool
+    access_password: str | None = field(repr=False)
+
+
+def load_server_settings(env: Mapping[str, str] | None = None) -> ServerSettings:
+    """Interface do ADK e senha de acesso.
+
+    O padrão é o fechado: sem WEB_UI, a interface do ADK fica desligada e só as
+    rotas da página respondem. Com senha, o servidor está na internet, e a
+    interface do ADK não sobe junto: ela mostra as conversas de todos.
+    """
+    env = os.environ if env is None else env
+    web_ui = env.get("WEB_UI", "false").strip().lower() == "true"
+    password = env.get("ACCESS_PASSWORD", "").strip() or None
+    if web_ui and password:
+        raise ConfigError(
+            "WEB_UI=true is for the developer machine; with ACCESS_PASSWORD set, use WEB_UI=false"
+        )
+    return ServerSettings(web_ui=web_ui, access_password=password)
+
+
 def configured_model(env: Mapping[str, str] | None = None) -> str:
     """Nome do modelo. Fica fora de Config porque é lido no import do agente,
     quando o token da API ainda pode não existir (por exemplo, nos testes)."""

@@ -36,7 +36,8 @@ docker compose up --build
 Abra <http://localhost:8080>: é uma página de conversa em português, com a
 confirmação do reembolso em botões e as ferramentas usadas em cada resposta.
 A interface de desenvolvimento do ADK, em inglês, com eventos e traces, fica em
-<http://localhost:8080/dev-ui/>. Sem Docker: veja [docs/operacao.md](docs/operacao.md).
+<http://localhost:8080/dev-ui/>, porque o `.env.example` liga `WEB_UI=true`; sem
+a variável, ela fica desligada. Sem Docker: veja [docs/operacao.md](docs/operacao.md).
 
 ### O que perguntar
 
@@ -100,7 +101,9 @@ Feito em 11/12/2026, em Linux (WSL2).
   com o app real do ADK e uma senha de teste: sem a senha, 401 em qualquer
   caminho; com ela, a página e a criação de sessão respondem, e a listagem de
   sessões, `/docs`, `/openapi.json`, `/run_sse` e `/dev-ui/` respondem 404.
-  Ainda não publicada.
+  Ainda não publicada. No mesmo servidor, sem variável nenhuma, a interface do
+  ADK e `/docs` respondem 404, e com a senha e `WEB_UI=true` ele não sobe
+  (decisão 40).
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
   gravado.
 - Exportação de traces e métricas no modo `console`.

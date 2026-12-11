@@ -23,7 +23,7 @@ uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
 retorna (`support_agent/tools.py:220`). O teste
 `tests/unit/test_agent.py:78` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
-em memória (`main.py:43`), porque o recurso não funciona
+em memória (`main.py:45`), porque o recurso não funciona
 com sessão em banco.
 
 ## 3. O servidor gravou o reembolso, mas a resposta se perdeu. O que acontece?
@@ -157,7 +157,7 @@ tudo isso é pulado (`tests/conftest.py:42`).
 
 Cada chamada ao modelo tem prazo e nova tentativa
 (`support_agent/agent.py:83`); o prazo vem de `MODEL_TIMEOUT_S`
-(`support_agent/config.py:84`). Se ainda assim falhar, um callback
+(`support_agent/config.py:109`). Se ainda assim falhar, um callback
 devolve uma frase educada ao cliente e registra o erro no log
 (`support_agent/guards.py:75`). Isso entrou depois de um caso
 real: durante o desenvolvimento, um modelo sobrecarregado deixou a conversa
@@ -172,7 +172,11 @@ e apagar a sessão de qualquer usuário. A página usa três, e um middleware at
 só essas, por método e caminho inteiro
 (`support_agent/access.py:69`); o resto responde 404. É lista do que fica,
 não do que sai: uma rota nova numa versão futura do ADK já nasce fechada. Ele
-fica por dentro da senha (`main.py:52`), então quem não
+fica por dentro da senha (`main.py:54`), então quem não
 tem a senha recebe 401 em qualquer caminho. O teste monta o app real do ADK e
 confere cada rota que ele cria
 (`tests/unit/test_page_routes_only.py:76`).
+E se alguém publicar sem `WEB_UI`? A interface do ADK fica desligada, porque o
+padrão é o fechado (`support_agent/config.py:85`), e com a senha
+definida o servidor nem sobe com `WEB_UI=true`
+(`tests/unit/test_config.py:76`).

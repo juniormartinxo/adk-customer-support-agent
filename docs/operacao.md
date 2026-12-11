@@ -11,7 +11,7 @@ docker compose up --build
 
 A página de conversa, em português, fica em <http://localhost:8080>. A
 interface de desenvolvimento do ADK, em inglês, fica em
-<http://localhost:8080/dev-ui/>. O compose lê `.env` e `.env.local`
+<http://localhost:8080/dev-ui/>, com `WEB_UI=true` (o valor do `.env.example`). O compose lê `.env` e `.env.local`
 (o segundo vence). A porta só é aberta na própria máquina.
 
 ### Sem Docker
@@ -41,7 +41,7 @@ uv run python main.py         # terminal 2, porta 8080
 | `OTEL_TRACES_SAMPLER` | padrão do SDK | `always_on` grava o trace de toda requisição. Necessário no Cloud Run para ver as conversas. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
 | `ACCESS_PASSWORD` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
-| `WEB_UI` | `true` | `false` desliga a interface do ADK (`/dev-ui/`) e deixa abertas só as rotas que a página usa; as outras respondem 404 (decisão 39). A página em português continua. |
+| `WEB_UI` | `false` | `true` liga a interface do ADK (`/dev-ui/`) e todas as rotas da API, para uso na própria máquina; o `.env.example` traz `true`. Com `false`, só as rotas que a página usa respondem, e as outras dão 404 (decisão 39). O servidor recusa subir com `true` e `ACCESS_PASSWORD` definida (decisão 40). |
 | `HOST`, `PORT` | `127.0.0.1`, `8080` | Onde o servidor escuta. |
 
 ## Simular falhas da API
@@ -360,15 +360,17 @@ Agent Search → Armazenamentos de dados, no console, ou junto com o projeto.
   `GOOGLE_CLOUD_LOCATION`, e conceda `roles/aiplatform.user`.
 - **Túnel em vez de nuvem**: com o compose rodando na sua máquina,
   `cloudflared tunnel --url http://localhost:8080` gera um endereço público
-  temporário. Defina `ACCESS_PASSWORD` e `WEB_UI=false` antes.
+  temporário. Defina `ACCESS_PASSWORD` e `WEB_UI=false` antes; com a senha e
+  `WEB_UI=true`, o servidor não sobe.
 
 ## Antes de divulgar o endereço
 
 - `ACCESS_PASSWORD` definida, com valor longo e aleatório. O navegador pede usuário
   e senha: o usuário pode ser qualquer um. É uma trava de demonstração, não
   autenticação (decisão 31).
-- `WEB_UI=false`, para desligar a interface do ADK, que mostra sessões e
-  traces de todos, e fechar as rotas da API que a página não usa (decisão 39).
+- `WEB_UI=false` (ou ausente), para desligar a interface do ADK, que mostra
+  sessões e traces de todos, e fechar as rotas da API que a página não usa
+  (decisão 39). Com a senha definida, o servidor recusa `WEB_UI=true`.
 - Um limite de gasto: o do Cloud Run, acima, e o da chave do Gemini.
 - Todos os dados são fictícios, mas as conversas ficam na memória do processo
   até ele reiniciar.
