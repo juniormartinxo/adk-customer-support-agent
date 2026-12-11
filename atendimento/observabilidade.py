@@ -170,7 +170,21 @@ def _ganchos_e_recurso_gcp() -> tuple[list[Any], Any]:
         enable_cloud_metrics=True,
         google_auth=(credenciais, projeto),
     )
-    return [ganchos], get_gcp_resource(projeto)
+    recurso = get_gcp_resource(projeto)
+    # A região e a plataforma vêm de um detector que falha em silêncio; sem elas
+    # as métricas são recusadas. Este log mostra o que foi detectado.
+    logging.getLogger(__name__).info(
+        "telemetria no Google Cloud",
+        extra={
+            "projeto": projeto,
+            "recurso": {
+                chave: str(valor)
+                for chave, valor in recurso.attributes.items()
+                if chave.startswith(("cloud.", "faas."))
+            },
+        },
+    )
+    return [ganchos], recurso
 
 
 def _ganchos(destino: str) -> list[Any]:
