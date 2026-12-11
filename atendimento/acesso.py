@@ -34,9 +34,13 @@ class ExigirSenha:
         if scope["type"] not in ("http", "websocket") or self._autorizado(scope):
             await self._app(scope, receive, send)
         elif scope["type"] == "http":
-            await Response("Senha necessária.", status_code=401, headers=_DESAFIO)(
-                scope, receive, send
+            resposta = Response(
+                "Senha necessária.",
+                status_code=401,
+                headers=_DESAFIO,
+                media_type="text/plain; charset=utf-8",
             )
+            await resposta(scope, receive, send)
         else:
             # Fechar antes de aceitar: o servidor responde 403 ao pedido de WebSocket.
             await send({"type": "websocket.close", "code": 1008})

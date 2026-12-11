@@ -146,7 +146,31 @@ def configurar_telemetria(destino: str | None = None) -> None:
 
     from google.adk.telemetry.setup import maybe_set_otel_providers
 
-    maybe_set_otel_providers(_ganchos(destino))
+    if destino == "gcp":
+        maybe_set_otel_providers(*_ganchos_e_recurso_gcp())
+    else:
+        maybe_set_otel_providers(_ganchos(destino))
+
+
+def _ganchos_e_recurso_gcp() -> tuple[list[Any], Any]:
+    """Exportadores para Cloud Trace e Cloud Monitoring, e o recurso que os identifica.
+
+    Exige o extra "gcp" instalado e credenciais do Google Cloud (no Cloud Run, a
+    conta de serviço). O recurso leva o atributo gcp.project_id: sem ele, a API
+    de telemetria do Google recusa cada lote com erro 400. As métricas exigem
+    também uma região: no Cloud Run ela é detectada; fora do Google Cloud,
+    defina OTEL_RESOURCE_ATTRIBUTES=cloud.region=<região>.
+    """
+    import google.auth
+    from google.adk.telemetry.google_cloud import get_gcp_exporters, get_gcp_resource
+
+    credenciais, projeto = google.auth.default()
+    ganchos = get_gcp_exporters(
+        enable_cloud_tracing=True,
+        enable_cloud_metrics=True,
+        google_auth=(credenciais, projeto),
+    )
+    return [ganchos], get_gcp_resource(projeto)
 
 
 def _ganchos(destino: str) -> list[Any]:
@@ -181,8 +205,4 @@ def _ganchos(destino: str) -> list[Any]:
             raise ValueError("OTEL_DESTINO=otlp exige OTEL_EXPORTER_OTLP_ENDPOINT")
         return []
 
-    # gcp: Cloud Trace e Cloud Monitoring. Exige o extra "gcp" instalado e
-    # credenciais do Google Cloud (no Cloud Run, a conta de serviço).
-    from google.adk.telemetry.google_cloud import get_gcp_exporters
-
-    return [get_gcp_exporters(enable_cloud_tracing=True, enable_cloud_metrics=True)]
+    raise ValueError(f"destino sem exportador local: {destino!r}")
