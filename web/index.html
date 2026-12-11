@@ -88,7 +88,7 @@
   }
   #sugestoes button {
     flex: none; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda);
-    padding: 6px 12px; border-radius: 999px; font-size: .88rem;
+    padding: 6px 11px; border-radius: 999px; font-size: .85rem; white-space: nowrap;
   }
   form { display: flex; gap: 8px; }
   input[type=text] {
@@ -136,12 +136,13 @@
 
 const APP = "atendimento";
 const CONFIRMACAO = "adk_request_confirmation";
+// Rótulo curto no botão, pergunta completa na conversa.
 const SUGESTOES = [
-  "Qual a situação do pedido LBR-1004?",
-  "Quero o reembolso do pedido LBR-1001, chegou atrasado",
-  "Meu pedido LBR-1003 foi extraviado. Tenho direito a quê?",
-  "Até quando posso avisar uma avaria?",
-  "As políticas preveem reembolso em dobro?",
+  ["Consultar pedido", "Qual a situação do pedido LBR-1004?"],
+  ["Pedir reembolso", "Quero o reembolso do pedido LBR-1001, chegou atrasado"],
+  ["Extravio", "Meu pedido LBR-1003 foi extraviado. Tenho direito a quê?"],
+  ["Prazo de avaria", "Até quando posso avisar uma avaria?"],
+  ["Reembolso em dobro?", "As políticas preveem reembolso em dobro?"],
 ];
 const SAUDACAO =
   "Olá! Sou o assistente virtual da LogiBR. Posso consultar um pedido, verificar e abrir " +
@@ -353,9 +354,10 @@ formulario.addEventListener("submit", (evento) => {
 
 document.getElementById("nova").addEventListener("click", novaConversa);
 
-for (const texto of SUGESTOES) {
-  const botao = elemento("button", "", texto);
+for (const [rotulo, texto] of SUGESTOES) {
+  const botao = elemento("button", "", rotulo);
   botao.type = "button";
+  botao.title = texto;
   botao.addEventListener("click", () => enviar({ text: texto }));
   sugestoes.append(botao);
 }
