@@ -38,6 +38,7 @@ uv run python main.py         # terminal 2, porta 8080
 | `LOG_LEVEL` | `INFO` | Nível do log. |
 | `OTEL_DESTINO` | `nenhum` | `console`, `otlp`, `gcp` ou `nenhum`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | sem padrão | Coletor, quando o destino é `otlp`. |
+| `OTEL_TRACES_SAMPLER` | padrão do SDK | `always_on` grava o trace de toda requisição. Necessário no Cloud Run para ver as conversas. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
 | `ACESSO_SENHA` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
 | `INTERFACE_WEB` | `true` | `false` desliga a interface do ADK (`/dev-ui/`). A página em português continua. |
@@ -113,89 +114,170 @@ coletor em `OTEL_EXPORTER_OTLP_ENDPOINT`. Com `gcp`, para o Cloud Trace.
 
 ## Deploy no Cloud Run
 
-Este passo a passo não foi executado: a máquina onde o projeto foi feito não tem
-`gcloud` nem projeto GCP. Os comandos seguem a documentação do ADK
-(<https://adk.dev/deploy/cloud-run/>) e a do `gcloud`.
-
-São dois serviços com a mesma imagem. As sessões ficam em memória, então o
-agente roda com uma instância só.
+Executado em 11/12/2026, em `southamerica-east1`, com `gcloud` 595. Os comandos
+abaixo são os que rodaram. São dois serviços com a mesma imagem; as sessões
+ficam em memória, então o agente roda com uma instância só.
 
 ```bash
-export PROJETO=<seu-projeto>
+export PROJETO=<id-do-projeto>
 export REGIAO=southamerica-east1
 gcloud config set project $PROJETO
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
   artifactregistry.googleapis.com secretmanager.googleapis.com
 
-# 1. Segredos no Secret Manager (nada no repositório nem na imagem)
-printf '%s' "<chave do Gemini>" | gcloud secrets create GOOGLE_API_KEY --data-file=-
-printf '%s' "$(openssl rand -hex 32)" | gcloud secrets create API_TOKEN --data-file=-
+# 1. Segredos no Secret Manager, guardados só na região do serviço.
+#    Nada no repositório nem na imagem.
+criar() { printf '%s' "$2" | gcloud secrets create "$1" --data-file=- \
+  --replication-policy=user-managed --locations=$REGIAO; }
+criar GOOGLE_API_KEY "<chave do Gemini>"
+criar API_TOKEN "$(openssl rand -hex 32)"
+criar ACESSO_SENHA "$(python3 -c 'import secrets; print(secrets.token_urlsafe(15), end="")')"
 
-# 2. Conta de serviço com acesso só a esses segredos
+# 2. Conta de serviço: lê esses três segredos e grava traces e métricas. Mais nada.
 gcloud iam service-accounts create atendimento-demo
 export CONTA=atendimento-demo@$PROJETO.iam.gserviceaccount.com
-for SEGREDO in GOOGLE_API_KEY API_TOKEN; do
+for SEGREDO in GOOGLE_API_KEY API_TOKEN ACESSO_SENHA; do
   gcloud secrets add-iam-policy-binding $SEGREDO \
-    --member="serviceAccount:$CONTA" --role="roles/secretmanager.secretAccessor"
+    --member="serviceAccount:$CONTA" --role=roles/secretmanager.secretAccessor
+done
+for PAPEL in roles/cloudtrace.agent roles/monitoring.metricWriter; do
+  gcloud projects add-iam-policy-binding $PROJETO \
+    --member="serviceAccount:$CONTA" --role=$PAPEL --condition=None
 done
 
-# 3. Imagem
+# 3. Imagem. Antes de enviar, confira que nenhum .env está na lista.
+gcloud meta list-files-for-upload | grep -E '(^|/)\.env'   # só .env.example
 gcloud artifacts repositories create atendimento --repository-format=docker --location=$REGIAO
-export IMAGEM=$REGIAO-docker.pkg.dev/$PROJETO/atendimento/app:v1
-gcloud builds submit --tag $IMAGEM
+export IMAGEM=$REGIAO-docker.pkg.dev/$PROJETO/atendimento/app:$(git rev-parse --short HEAD)
+gcloud builds submit --region $REGIAO --tag $IMAGEM .
 
-# 4. API mock
+# 4. API mock: pública, protegida pelo bearer token, com dados fictícios.
 gcloud run deploy logibr-api-mock --image $IMAGEM --region $REGIAO \
   --service-account $CONTA --command python --args=-m,api_mock \
   --set-secrets API_TOKEN=API_TOKEN:latest \
-  --allow-unauthenticated --max-instances 1
+  --allow-unauthenticated --max-instances 1 --memory 512Mi
 export API_URL=$(gcloud run services describe logibr-api-mock --region $REGIAO --format 'value(status.url)')
 
-# 5. Agente
+# 5. Agente: público, atrás da senha, com a interface do ADK desligada.
 gcloud run deploy atendimento --image $IMAGEM --region $REGIAO \
   --service-account $CONTA \
-  --set-secrets GOOGLE_API_KEY=GOOGLE_API_KEY:latest,API_TOKEN=API_TOKEN:latest \
-  --set-env-vars API_BASE_URL=$API_URL,OTEL_DESTINO=gcp \
-  --no-allow-unauthenticated --max-instances 1 --memory 1Gi
+  --set-secrets GOOGLE_API_KEY=GOOGLE_API_KEY:latest,API_TOKEN=API_TOKEN:latest,ACESSO_SENHA=ACESSO_SENHA:latest \
+  --set-env-vars API_BASE_URL=$API_URL,OTEL_DESTINO=gcp,OTEL_TRACES_SAMPLER=always_on,INTERFACE_WEB=false,GOOGLE_CLOUD_PROJECT=$PROJETO \
+  --allow-unauthenticated --max-instances 1 --memory 1Gi
+
+# Endereço e senha para passar a quem vai ver:
+gcloud run services describe atendimento --region $REGIAO --format 'value(status.url)'
+gcloud secrets versions access latest --secret=ACESSO_SENHA
 ```
 
-Observações:
+Uma versão nova é só o passo 3 (build) seguido de
+`gcloud run deploy <serviço> --image $IMAGEM --region $REGIAO` para cada serviço:
+as demais configurações são mantidas.
 
-- **API mock aberta**: `--allow-unauthenticated` vale só para a API mock, que tem
-  dados fictícios e exige o bearer token. Uma API real ficaria em rede privada.
-- **Agente fechado**: `--no-allow-unauthenticated` porque a interface do ADK é de
-  desenvolvimento e não tem login. Para acessar:
-  `gcloud run services proxy atendimento --region $REGIAO` e abrir
-  <http://localhost:8080>. Para dar acesso a outra pessoa, conceda
-  `roles/run.invoker` à conta dela.
-- **Cloud Trace e Cloud Monitoring**: com `OTEL_DESTINO=gcp`, a conta de serviço
-  precisa de `roles/cloudtrace.agent` e `roles/monitoring.metricWriter`.
-- **Agent Search** (antigo Vertex AI Search): crie um data store com os arquivos de `docs/politicas`,
-  defina `POLITICAS_BACKEND=vertex` e `VERTEX_SEARCH_DATASTORE`, e conceda
-  `roles/discoveryengine.viewer` à conta de serviço.
+A API mock fica aberta na internet porque tem dados fictícios e exige o bearer
+token. Uma API corporativa real ficaria em rede privada.
+
+### O que o primeiro deploy ensinou
+
+- **A API de telemetria exige o id do projeto no recurso do OpenTelemetry.** Sem
+  o atributo `gcp.project_id`, cada lote de spans e métricas voltava com erro
+  400. A correção está em `configurar_telemetria`
+  (`atendimento/observabilidade.py`). As métricas exigem também uma região: no
+  Cloud Run ela é detectada; fora do Google Cloud, defina
+  `OTEL_RESOURCE_ATTRIBUTES=cloud.region=<região>`.
+- **O Cloud Run decide a amostragem dos traces.** Ele marca cada requisição como
+  amostrada ou não, e o SDK respeita. Sem `OTEL_TRACES_SAMPLER=always_on`, quase
+  nenhuma conversa aparecia no Cloud Trace. Em produção, com tráfego real, o
+  certo é uma taxa (`parentbased_traceidratio`), não 100%.
+- **Erros de uma revisão antiga continuam no log por alguns minutos.** A
+  instância anterior segue viva depois do deploy. Filtre por
+  `resource.labels.revision_name` antes de concluir que a correção não funcionou.
+- **`/healthz` responde 404 no endereço público.** O Cloud Run reserva esse
+  caminho. O healthcheck do compose continua usando-o localmente.
+- **Os dados da API mock zeram quando o serviço dorme.** Depois de alguns
+  minutos sem acesso a instância é desligada, e os reembolsos abertos somem. Para
+  uma demonstração isso ajuda: os pedidos voltam ao estado inicial.
+
+### Limite de gastos
+
+O orçamento comum do Google Cloud só avisa. O que pausa o serviço é o orçamento
+com limite de gastos (*spend cap*), criado pela API de orçamentos: um projeto e
+um serviço por orçamento. Este projeto tem um de R$ 25 por mês para o Cloud Run.
+A pausa não é imediata. Referência:
+<https://docs.cloud.google.com/billing/docs/how-to/budget-api-spend-cap>.
+
+```bash
+gcloud services enable billingbudgets.googleapis.com
+CONTA_FAT=$(gcloud billing projects describe $PROJETO --format='value(billingAccountName)')
+curl -s -X POST "https://billingbudgets.googleapis.com/v1/$CONTA_FAT/budgets" \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  -H "x-goog-user-project: $PROJETO" -H "Content-Type: application/json" -d '{
+    "displayName": "Limite de gastos - Cloud Run",
+    "budgetFilter": {"projects": ["projects/'$PROJETO'"],
+                     "services": ["services/152E-C115-5142"],
+                     "creditTypesTreatment": "EXCLUDE_ALL_CREDITS", "calendarPeriod": "MONTH"},
+    "amount": {"specifiedAmount": {"currencyCode": "BRL", "units": "25"}},
+    "thresholdRules": [{"thresholdPercent": 0.5}, {"thresholdPercent": 0.8}, {"thresholdPercent": 1.0}],
+    "notificationsRule": {"enableProjectLevelRecipients": true},
+    "spendCap": {"inputState": "CONFIGURED"}}'
+```
+
+### Ver quem acessou
+
+O Cloud Run registra cada requisição: horário, IP, navegador, caminho e status.
+Tentativas sem senha aparecem com status 401.
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision"
+  AND resource.labels.service_name="atendimento" AND httpRequest.requestUrl:"run.app"' \
+  --freshness=7d --limit=200 \
+  --format='table(timestamp.date("%d/%m %H:%M", tz="America/Sao_Paulo"), httpRequest.status, httpRequest.remoteIp, httpRequest.requestMethod, httpRequest.requestUrl, httpRequest.userAgent)'
+```
+
+A senha é a mesma para todos, então o registro mostra de onde e quando, não
+quem. O texto das mensagens não é gravado; os logs do agente mostram só as
+ferramentas usadas em cada conversa (`message="tool executada"`).
+
+### Apagar tudo
+
+O jeito mais simples é apagar o projeto inteiro, o que leva junto os serviços,
+a imagem, os segredos e o código enviado ao Cloud Build:
+
+```bash
+gcloud projects delete $PROJETO
+```
+
+Para apagar só os dois serviços e manter o resto:
+
+```bash
+gcloud run services delete atendimento --region $REGIAO
+gcloud run services delete logibr-api-mock --region $REGIAO
+```
+
+O limite de gastos fica na conta de faturamento e é apagado em
+Faturamento → Orçamentos e alertas.
+
+### Variações não executadas
+
+- **Agent Search** (antigo Vertex AI Search): crie um data store com os
+  arquivos de `docs/politicas`, defina `POLITICAS_BACKEND=vertex` e
+  `VERTEX_SEARCH_DATASTORE`, e conceda `roles/discoveryengine.viewer` à conta de
+  serviço.
 - **Gemini pelo Vertex AI, sem chave**: troque o segredo `GOOGLE_API_KEY` por
   `GOOGLE_GENAI_USE_ENTERPRISE=True`, `GOOGLE_CLOUD_PROJECT` e
   `GOOGLE_CLOUD_LOCATION`, e conceda `roles/aiplatform.user`.
+- **Túnel em vez de nuvem**: com o compose rodando na sua máquina,
+  `cloudflared tunnel --url http://localhost:8080` gera um endereço público
+  temporário. Defina `ACESSO_SENHA` e `INTERFACE_WEB=false` antes.
 
-## Mostrar o serviço para outras pessoas
+## Antes de divulgar o endereço
 
-Nenhuma das duas formas abaixo foi executada neste projeto.
-
-- **Túnel temporário**: com o compose rodando na sua máquina, um túnel gera um
-  endereço público que vale enquanto o comando estiver aberto. Exemplo:
-  `cloudflared tunnel --url http://localhost:8080`. Não exige conta em nuvem.
-- **Cloud Run**: o passo a passo acima, que deixa um endereço fixo no ar.
-
-Antes de divulgar o endereço:
-
-- Defina `ACESSO_SENHA` com um valor longo e aleatório
-  (`openssl rand -base64 24`). O navegador pede usuário e senha: o usuário pode
-  ser qualquer um. É uma trava de demonstração, não autenticação (decisão 31).
-- Use `INTERFACE_WEB=false` para desligar a interface do ADK, que mostra
-  sessões e traces de todos.
-- Sem a senha, quem tiver o endereço conversa com o agente e gasta a cota da
-  sua chave do Gemini.
-- Defina um limite de gasto na chave do Gemini.
+- `ACESSO_SENHA` definida, com valor longo e aleatório. O navegador pede usuário
+  e senha: o usuário pode ser qualquer um. É uma trava de demonstração, não
+  autenticação (decisão 31).
+- `INTERFACE_WEB=false`, para desligar a interface do ADK, que mostra sessões e
+  traces de todos.
+- Um limite de gasto: o do Cloud Run, acima, e o da chave do Gemini.
 - Todos os dados são fictícios, mas as conversas ficam na memória do processo
   até ele reiniciar.
 

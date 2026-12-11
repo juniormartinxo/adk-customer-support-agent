@@ -219,3 +219,24 @@ def test_destino_otlp_sem_endpoint_e_recusado(monkeypatch):
 
     with pytest.raises(ValueError, match="OTEL_EXPORTER_OTLP_ENDPOINT"):
         configurar_telemetria("otlp")
+
+
+def test_em_gcp_o_log_leva_os_campos_que_ligam_a_linha_ao_trace(logs_json, monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "meu-projeto")
+    with tracer.start_as_current_span("operacao") as span:
+        logging.getLogger("teste").info("dentro do span")
+
+    (registro,) = logs_json()
+    trace_id = format(span.get_span_context().trace_id, "032x")
+    assert registro["logging.googleapis.com/trace"] == f"projects/meu-projeto/traces/{trace_id}"
+    assert registro["logging.googleapis.com/spanId"] == registro["span_id"]
+    assert registro["logging.googleapis.com/trace_sampled"] is True
+
+
+def test_fora_de_gcp_o_log_nao_leva_campos_do_cloud_logging(logs_json, monkeypatch):
+    monkeypatch.delenv("GOOGLE_CLOUD_PROJECT", raising=False)
+    with tracer.start_as_current_span("operacao"):
+        logging.getLogger("teste").info("dentro do span")
+
+    (registro,) = logs_json()
+    assert not [chave for chave in registro if chave.startswith("logging.googleapis.com/")]

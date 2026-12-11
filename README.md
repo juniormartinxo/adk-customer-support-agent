@@ -59,7 +59,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requer_chave_api"   # 170 testes, sem chave e sem rede externa
+uv run pytest -m "not requer_chave_api"   # 172 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -79,11 +79,11 @@ rodar duas coisas ao mesmo tempo na mesma chave gera erro 429 e falha de teste.
 
 ## O que foi executado e o que não foi
 
-Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
+Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 170 testes sem chave.
+- Lint e os 172 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_modelo_real.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
@@ -96,14 +96,24 @@ Feito em 11/12/2026, em Linux (WSL2), sem `gcloud` e sem projeto GCP.
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
   gravado.
 - Exportação de traces e métricas no modo `console`.
+- Deploy no Cloud Run, em `southamerica-east1`: os dois serviços, com segredos
+  no Secret Manager e conta de serviço com permissão mínima. Pelo endereço
+  público: tudo responde 401 sem a senha, e a conversa completa funciona com
+  ela, incluindo reembolso confirmado e cancelado.
+- Em produção, conferido nos dados do Google Cloud: logs JSON com o mesmo
+  correlation id nos dois serviços e sem CPF, senha, token ou chave; o trace de
+  uma conversa no Cloud Trace, da requisição até a chamada à API, sem o texto
+  da conversa; e as métricas no Cloud Monitoring.
+- O deploy achou dois defeitos que os testes locais não pegavam, ambos
+  corrigidos: a exportação de telemetria era recusada sem o id do projeto, e
+  os traces das conversas não eram amostrados. Detalhes em `docs/operacao.md`.
 
 **Escrito e não executado**
 
-- Deploy no Cloud Run (`docs/operacao.md`).
-- Backend de políticas no Agent Search (o nome atual do Vertex AI Search): só o adaptador tem teste, com uma
-  busca de mentira.
-- Exportação para Cloud Trace e Cloud Monitoring (`OTEL_DESTINO=gcp`) e para um
-  coletor OTLP (`OTEL_DESTINO=otlp`).
+- Backend de políticas no Agent Search (o nome atual do Vertex AI Search): só o
+  adaptador tem teste, com uma busca de mentira. Em produção, a busca usa o
+  índice local.
+- Exportação para um coletor OTLP (`OTEL_DESTINO=otlp`).
 - O workflow do GitHub Actions: os mesmos comandos passaram em uma cópia limpa
   do repositório, mas o workflow nunca rodou no GitHub.
 
@@ -143,7 +153,7 @@ Dockerfile, docker-compose.yml
 
 - [docs/arquitetura.md](docs/arquitetura.md): componentes, fluxo do reembolso e
   onde mora cada garantia.
-- [docs/decisoes.md](docs/decisoes.md): 31 decisões, cada uma com o que custa.
+- [docs/decisoes.md](docs/decisoes.md): 32 decisões, cada uma com o que custa.
 - [docs/operacao.md](docs/operacao.md): variáveis, falhas simuladas, logs,
   métricas, o que fazer quando algo quebra e o deploy no Cloud Run.
 - [docs/entrevista.md](docs/entrevista.md): 15 perguntas sobre este código, com

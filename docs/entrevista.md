@@ -79,7 +79,7 @@ inspeciona o que o modelo recebeu.
 ## 8. E no log? Quais são os limites dessa máscara?
 
 O formatador JSON mascara a mensagem, os campos extras e o stack trace
-(`atendimento/observabilidade.py:91`). Os ids técnicos ficam de fora, porque um
+(`atendimento/observabilidade.py:98`). Os ids técnicos ficam de fora, porque um
 trace id em hexadecimal pode ter 11 dígitos seguidos e seria confundido com CPF.
 Os limites: é expressão regular sobre texto (`atendimento/mascaramento.py:20`), mascara
 qualquer sequência de 10 ou 11 dígitos, não mascara nome, e é máscara parcial,
@@ -105,7 +105,7 @@ token fica fora do `repr` do objeto (`atendimento/config.py:31`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
 tempo constante (`api_mock/main.py:171`), e a senha de acesso ao
-servidor segue as mesmas regras (`atendimento/acesso.py:54`).
+servidor segue as mesmas regras (`atendimento/acesso.py:58`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
 
@@ -120,7 +120,7 @@ cliente HTTP manda no cabeçalho `X-Correlation-ID`
 ## 12. Que métricas existem? Por que você não mediu a latência das tools?
 
 Porque o ADK já mede: `gen_ai.execute_tool.duration`. O projeto só cria o que o
-ADK não enxerga (`atendimento/observabilidade.py:111`): tentativas, erros e
+ADK não enxerga (`atendimento/observabilidade.py:118`): tentativas, erros e
 duração do cliente HTTP, e o resultado de negócio de cada tool. Os atributos
 levam a operação, nunca o id do pedido
 (`atendimento/cliente_api.py:225`). O teste

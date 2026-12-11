@@ -88,6 +88,13 @@ class FormatadorJson(logging.Formatter):
         if contexto.is_valid:
             entrada["trace_id"] = format(contexto.trace_id, "032x")
             entrada["span_id"] = format(contexto.span_id, "016x")
+            # Com estes campos, o Cloud Logging liga cada linha ao seu trace.
+            if projeto := os.environ.get("GOOGLE_CLOUD_PROJECT"):
+                entrada["logging.googleapis.com/trace"] = (
+                    f"projects/{projeto}/traces/{entrada['trace_id']}"
+                )
+                entrada["logging.googleapis.com/spanId"] = entrada["span_id"]
+                entrada["logging.googleapis.com/trace_sampled"] = contexto.trace_flags.sampled
         entrada.update(mascarar(livre))
         return json.dumps(entrada, ensure_ascii=False, default=str)
 
@@ -180,7 +187,7 @@ def _ganchos_e_recurso_gcp() -> tuple[list[Any], Any]:
             "recurso": {
                 chave: str(valor)
                 for chave, valor in recurso.attributes.items()
-                if chave.startswith(("cloud.", "faas."))
+                if chave.startswith(("cloud.", "faas.")) and chave != "faas.instance"
             },
         },
     )

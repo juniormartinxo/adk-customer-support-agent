@@ -253,3 +253,13 @@ uso de quem a tem. Não há bloqueio por tentativas: a defesa contra adivinhaç�
 a senha ser longa e aleatória. Só vale atrás de HTTPS. Em produção, o lugar disso
 é um provedor de identidade na frente do serviço (IAP ou equivalente) e limite
 de uso por usuário.
+
+### 32. Todos os traces amostrados na demonstração
+
+No Cloud Run, a plataforma marca cada requisição como amostrada ou não, e o SDK
+do OpenTelemetry respeita essa marca por padrão. Com pouco tráfego, quase
+nenhuma conversa chegava ao Cloud Trace. O serviço roda com
+`OTEL_TRACES_SAMPLER=always_on`, definido no deploy e não no código.
+**Custo:** com tráfego real, gravar 100% dos traces custa caro e não traz mais
+informação do que uma amostra. Em produção, o valor seria uma taxa
+(`parentbased_traceidratio`).
