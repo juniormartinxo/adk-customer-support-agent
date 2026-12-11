@@ -1,4 +1,4 @@
-"""Callbacks do ADK que impedem dado pessoal de chegar ao modelo.
+"""Callbacks do ADK: máscara de dados pessoais e resposta quando o modelo falha.
 
 São dois pontos fixos, em vez de uma máscara espalhada por cada tool:
 - o retorno de toda tool é mascarado antes de virar evento da sessão;
@@ -11,15 +11,25 @@ guardada como ele digitou. Só a cópia enviada ao modelo é mascarada.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.models.llm_request import LlmRequest
+from google.adk.models.llm_response import LlmResponse
 from google.adk.tools import ToolContext
 from google.adk.tools.base_tool import BaseTool
 from google.genai import types
 
 from .mascaramento import mascarar, mascarar_texto
+from .observabilidade import conversa
+
+logger = logging.getLogger(__name__)
+
+MENSAGEM_DE_MODELO_INDISPONIVEL = (
+    "Estou com uma dificuldade técnica para responder agora. "
+    "Tente de novo em alguns instantes, por favor."
+)
 
 
 def mascarar_retorno_da_tool(
@@ -62,3 +72,20 @@ def _mascarar_parte(parte: types.Part) -> types.Part:
         )
         return parte.model_copy(update={"function_call": chamada})
     return parte
+
+
+def responder_quando_o_modelo_falha(
+    callback_context: CallbackContext, llm_request: LlmRequest, error: Exception
+) -> LlmResponse:
+    """on_model_error_callback: timeout, 503 ou cota do modelo viram uma resposta
+    educada ao cliente e um erro no log, em vez de uma exceção na conversa."""
+    with conversa(callback_context.session.id):
+        logger.error(
+            "chamada ao modelo falhou",
+            extra={"erro_tipo": type(error).__name__, "erro": str(error)[:300]},
+        )
+    return LlmResponse(
+        content=types.Content(
+            role="model", parts=[types.Part(text=MENSAGEM_DE_MODELO_INDISPONIVEL)]
+        )
+    )

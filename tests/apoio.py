@@ -44,6 +44,8 @@ class ModeloRoteirizado(BaseLlm):
             )
         )
         passo = self.roteiro.pop(0)
+        if isinstance(passo, Exception):
+            raise passo
         parte = types.Part(text=passo) if isinstance(passo, str) else passo
         yield LlmResponse(content=types.Content(role="model", parts=[parte]))
 

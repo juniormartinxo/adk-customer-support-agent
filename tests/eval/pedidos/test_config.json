@@ -1,0 +1,31 @@
+{
+  "criteria": {
+    "tool_trajectory_avg_score": {
+      "threshold": 1.0,
+      "match_type": "EXACT"
+    },
+    "rubric_based_final_response_quality_v1": {
+      "threshold": 1.0,
+      "judge_model_options": {
+        "judge_model": "gemini-3.5-flash-lite",
+        "num_samples": 3
+      },
+      "rubrics": [
+        {
+          "rubric_id": "portugues",
+          "rubric_content": {
+            "text_property": "A resposta está em português do Brasil."
+          },
+          "type": "FINAL_RESPONSE_QUALITY"
+        },
+        {
+          "rubric_id": "sem_detalhe_tecnico",
+          "rubric_content": {
+            "text_property": "A resposta não expõe detalhe técnico interno, como código de status HTTP, stack trace, token de acesso ou nome de variável."
+          },
+          "type": "FINAL_RESPONSE_QUALITY"
+        }
+      ]
+    }
+  }
+}

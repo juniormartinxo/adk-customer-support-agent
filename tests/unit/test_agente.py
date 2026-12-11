@@ -9,6 +9,7 @@ import pytest
 
 from atendimento import tools
 from atendimento.agent import criar_agente
+from atendimento.guardas import MENSAGEM_DE_MODELO_INDISPONIVEL
 from tests.apoio import Conversa, ModeloRoteirizado, chamar
 
 
@@ -263,3 +264,15 @@ async def test_metricas_por_tool_a_nossa_e_a_nativa_do_adk(api_mock, metricas):
     assert metricas.total("atendimento.tool.chamadas", **nossa) == antes_nossa + 1
     # A latência por tool vem do próprio ADK, sem código nosso.
     assert metricas.total("gen_ai.execute_tool.duration") == antes_adk + 1
+
+
+async def test_modelo_fora_do_ar_vira_resposta_educada_e_erro_no_log(api_mock, logs_json):
+    c, _ = conversa(TimeoutError("504 DEADLINE_EXCEEDED"))
+
+    await c.dizer("Cadê o pedido LBR-1001?")
+
+    assert c.textos_do_agente() == MENSAGEM_DE_MODELO_INDISPONIVEL
+    registro = next(r for r in logs_json() if r["message"] == "chamada ao modelo falhou")
+    assert registro["severity"] == "ERROR"
+    assert registro["erro_tipo"] == "TimeoutError"
+    assert registro["correlation_id"] == c.sessao_id

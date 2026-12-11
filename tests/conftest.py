@@ -4,10 +4,12 @@ import logging
 import os
 import threading
 import time
+from pathlib import Path
 
 import httpx
 import pytest
 import uvicorn
+from dotenv import dotenv_values
 from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
@@ -17,6 +19,15 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from api_mock.main import criar_app
 from atendimento.observabilidade import FormatadorJson
+
+# A chave do Gemini pode estar em .env ou .env.local, na raiz do projeto. Só ela
+# é lida: o resto do arquivo não entra no ambiente dos testes, e o modelo dos
+# evals é o padrão fixado em config.py, a não ser que MODELO seja exportado.
+_RAIZ = Path(__file__).resolve().parent.parent
+for _arquivo in (".env.local", ".env"):
+    _chave = dotenv_values(_RAIZ / _arquivo).get("GOOGLE_API_KEY")
+    if _chave and not os.environ.get("GOOGLE_API_KEY"):
+        os.environ["GOOGLE_API_KEY"] = _chave
 
 # Os provedores globais do OpenTelemetry só podem ser definidos uma vez por
 # processo. Nos testes eles guardam tudo em memória.

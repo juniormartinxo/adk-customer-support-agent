@@ -1,6 +1,11 @@
 import pytest
 
-from atendimento.config import ErroDeConfiguracao, carregar_config, modelo_configurado
+from atendimento.config import (
+    ErroDeConfiguracao,
+    carregar_config,
+    modelo_configurado,
+    timeout_do_modelo_s,
+)
 
 
 def test_valores_padrao_com_o_minimo():
@@ -41,8 +46,13 @@ def test_timeout_invalido_e_recusado(valor):
 
 def test_modelo_vem_do_ambiente_ou_do_padrao():
     assert modelo_configurado({"MODELO": "gemini-x"}) == "gemini-x"
-    assert modelo_configurado({"MODELO": " "}) == "gemini-flash-latest"
-    assert modelo_configurado({}) == "gemini-flash-latest"
+    assert modelo_configurado({"MODELO": " "}) == "gemini-3.5-flash-lite"
+    assert modelo_configurado({}) == "gemini-3.5-flash-lite"
+
+
+def test_timeout_do_modelo_nunca_fica_abaixo_do_minimo_da_api():
+    assert timeout_do_modelo_s({}) == 30.0
+    assert timeout_do_modelo_s({"MODELO_TIMEOUT_S": "3"}) == 10.0
 
 
 def test_pasta_de_politicas_padrao_existe_no_repositorio():

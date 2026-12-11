@@ -13,7 +13,11 @@ from pathlib import Path
 
 BACKENDS_DE_POLITICAS = ("local", "vertex")
 PASTA_DE_POLITICAS = Path(__file__).resolve().parent.parent / "docs" / "politicas"
-MODELO_PADRAO = "gemini-flash-latest"
+# Versão fixa, e não o alias "gemini-flash-latest": o alias muda de modelo sem
+# aviso, e os evals deixariam de ser comparáveis de um dia para o outro.
+MODELO_PADRAO = "gemini-3.5-flash-lite"
+# A API do Gemini recusa prazo menor que 10 segundos.
+TIMEOUT_MINIMO_DO_MODELO_S = 10.0
 
 
 class ErroDeConfiguracao(RuntimeError):
@@ -77,3 +81,9 @@ def modelo_configurado(env: Mapping[str, str] | None = None) -> str:
     quando o token da API ainda pode não existir (por exemplo, nos testes)."""
     env = os.environ if env is None else env
     return env.get("MODELO", "").strip() or MODELO_PADRAO
+
+
+def timeout_do_modelo_s(env: Mapping[str, str] | None = None) -> float:
+    """Prazo de cada chamada ao modelo. Sem prazo, um modelo travado prende a conversa."""
+    env = os.environ if env is None else env
+    return max(float(_numero(env, "MODELO_TIMEOUT_S", "30", float)), TIMEOUT_MINIMO_DO_MODELO_S)

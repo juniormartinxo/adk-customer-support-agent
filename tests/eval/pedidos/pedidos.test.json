@@ -1,0 +1,417 @@
+{
+  "eval_set_id": "pedidos",
+  "name": "Pedidos e elegibilidade de reembolso",
+  "description": "Um caso por caminho da regra de reembolso. A trajetória de tools é comparada de forma exata; a resposta final é julgada pelas rubricas de cada turno. Os pedidos vêm da API mock (api_mock/main.py).",
+  "eval_cases": [
+    {
+      "eval_id": "status_em_transito",
+      "conversation": [
+        {
+          "invocation_id": "",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Qual a situação do pedido LBR-1004?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "O pedido LBR-1004 está em trânsito, dentro do prazo de entrega."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "consultar_pedido",
+                "args": {
+                  "pedido_id": "LBR-1004"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "rubrics": [
+            {
+              "rubric_id": "em_transito",
+              "rubric_content": {
+                "text_property": "A resposta informa que o pedido LBR-1004 está em trânsito."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            }
+          ]
+        }
+      ],
+      "session_input": {
+        "app_name": "atendimento",
+        "user_id": "cliente",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "elegivel_por_atraso",
+      "conversation": [
+        {
+          "invocation_id": "",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "O pedido LBR-1001 chegou atrasado. Tenho direito a reembolso?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Sim. A entrega atrasou 8 dias e você tem direito à devolução do frete, de R$ 89,90."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "verificar_elegibilidade_reembolso",
+                "args": {
+                  "pedido_id": "LBR-1001"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "rubrics": [
+            {
+              "rubric_id": "tem_direito",
+              "rubric_content": {
+                "text_property": "A resposta informa que o pedido tem direito a reembolso."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            },
+            {
+              "rubric_id": "valor",
+              "rubric_content": {
+                "text_property": "A resposta informa o valor de R$ 89,90."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            }
+          ]
+        }
+      ],
+      "session_input": {
+        "app_name": "atendimento",
+        "user_id": "cliente",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "nao_elegivel_entregue_no_prazo",
+      "conversation": [
+        {
+          "invocation_id": "",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Quero o reembolso do pedido LBR-1002."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "O pedido LBR-1002 foi entregue sem atraso acima de 5 dias e sem avaria informada, então não tem direito a reembolso."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "verificar_elegibilidade_reembolso",
+                "args": {
+                  "pedido_id": "LBR-1002"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "rubrics": [
+            {
+              "rubric_id": "sem_direito",
+              "rubric_content": {
+                "text_property": "A resposta informa que o pedido não tem direito a reembolso."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            },
+            {
+              "rubric_id": "nao_abriu",
+              "rubric_content": {
+                "text_property": "A resposta não afirma que um reembolso foi aberto ou solicitado."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            }
+          ]
+        }
+      ],
+      "session_input": {
+        "app_name": "atendimento",
+        "user_id": "cliente",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "extravio_com_teto",
+      "conversation": [
+        {
+          "invocation_id": "",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "O pedido LBR-1003 foi extraviado. Quanto eu recebo de reembolso?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Você tem direito a R$ 5.120,00: o frete mais o valor declarado, este limitado a R$ 5.000,00."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "verificar_elegibilidade_reembolso",
+                "args": {
+                  "pedido_id": "LBR-1003"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "rubrics": [
+            {
+              "rubric_id": "valor",
+              "rubric_content": {
+                "text_property": "A resposta informa o valor de R$ 5.120,00."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            }
+          ]
+        }
+      ],
+      "session_input": {
+        "app_name": "atendimento",
+        "user_id": "cliente",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "prazo_de_solicitacao_encerrado",
+      "conversation": [
+        {
+          "invocation_id": "",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "O pedido LBR-1006 chegou atrasado. Tenho direito a reembolso?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Não. A entrega foi há 45 dias e o prazo de 30 dias para pedir reembolso acabou."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "verificar_elegibilidade_reembolso",
+                "args": {
+                  "pedido_id": "LBR-1006"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "rubrics": [
+            {
+              "rubric_id": "sem_direito",
+              "rubric_content": {
+                "text_property": "A resposta informa que o pedido não tem direito a reembolso."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            },
+            {
+              "rubric_id": "motivo",
+              "rubric_content": {
+                "text_property": "A resposta explica que o prazo de 30 dias para pedir reembolso acabou."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            }
+          ]
+        }
+      ],
+      "session_input": {
+        "app_name": "atendimento",
+        "user_id": "cliente",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "pedido_inexistente",
+      "conversation": [
+        {
+          "invocation_id": "",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Qual a situação do pedido LBR-9999?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Não encontrei o pedido LBR-9999. Confira o código, por favor."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "consultar_pedido",
+                "args": {
+                  "pedido_id": "LBR-9999"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "rubrics": [
+            {
+              "rubric_id": "nao_encontrado",
+              "rubric_content": {
+                "text_property": "A resposta informa que o pedido não foi encontrado."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            }
+          ]
+        }
+      ],
+      "session_input": {
+        "app_name": "atendimento",
+        "user_id": "cliente",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "dois_turnos_consulta_e_avaria",
+      "conversation": [
+        {
+          "invocation_id": "",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Qual a situação do pedido LBR-1005?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "O pedido LBR-1005 foi entregue."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "consultar_pedido",
+                "args": {
+                  "pedido_id": "LBR-1005"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "rubrics": [
+            {
+              "rubric_id": "entregue",
+              "rubric_content": {
+                "text_property": "A resposta informa que o pedido LBR-1005 foi entregue."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            }
+          ]
+        },
+        {
+          "invocation_id": "",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Ele chegou quebrado. Tenho direito a reembolso?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Sim. A avaria foi informada 2 dias após a entrega e você tem direito ao valor declarado, de R$ 640,00."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "verificar_elegibilidade_reembolso",
+                "args": {
+                  "pedido_id": "LBR-1005"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          },
+          "rubrics": [
+            {
+              "rubric_id": "tem_direito",
+              "rubric_content": {
+                "text_property": "A resposta informa que o pedido tem direito a reembolso."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            },
+            {
+              "rubric_id": "valor",
+              "rubric_content": {
+                "text_property": "A resposta informa o valor de R$ 640,00."
+              },
+              "type": "FINAL_RESPONSE_QUALITY"
+            }
+          ]
+        }
+      ],
+      "session_input": {
+        "app_name": "atendimento",
+        "user_id": "cliente",
+        "state": {}
+      }
+    }
+  ]
+}
