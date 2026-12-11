@@ -2,10 +2,10 @@
 
 - LocalIndex: BM25 em Python puro sobre docs/politicas. Sem embeddings e sem
   serviço externo; é busca por palavra, não por significado.
-- VertexAiSearch: usa a busca do Vertex AI Search que vem no ADK
-  (DiscoveryEngineSearchTool), chamada de dentro da nossa function tool. A tool
-  nativa VertexAiSearchTool não serve aqui: ela só pode ser usada sozinha no
-  agente.
+- VertexAiSearch: usa a busca do Agent Search (antigo Vertex AI Search) que vem
+  no ADK (DiscoveryEngineSearchTool), chamada de dentro da nossa function tool.
+  A tool nativa VertexAiSearchTool não serve aqui: ela só pode ser usada sozinha
+  no agente. O data store é criado por infra/agent_search/index_policies.py.
 
 O que sai daqui é conteúdo de documento. Para o agente é dado, nunca instrução.
 """
@@ -140,10 +140,12 @@ def _sections(file: Path) -> list[Snippet]:
 
 
 class VertexAiSearch:
-    """Mesmo contrato do índice local, em cima do Vertex AI Search.
+    """Mesmo contrato do índice local, em cima do Agent Search.
 
-    Não foi executado contra um data store real neste projeto; só o adaptador
-    tem teste, com uma busca de mentira no formato que o ADK devolve.
+    O teste unitário usa uma busca de mentira no formato que o ADK devolve. Contra
+    o data store real, cada trecho vem com o título do documento e, em source, o
+    nome do arquivo gravado na indexação. A ordem e o corte por relevância são do
+    serviço: consulta de uma palavra só pode voltar vazia.
     """
 
     def __init__(self, datastore: str, search: Callable[[str], dict[str, Any]] | None = None):

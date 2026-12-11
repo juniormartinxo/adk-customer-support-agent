@@ -34,7 +34,7 @@ uv run python main.py         # terminal 2, porta 8080
 | `API_TIMEOUT_S` | `5` | Timeout de cada etapa da chamada HTTP. |
 | `API_MAX_ATTEMPTS` | `3` | Total de tentativas por chamada à API. |
 | `POLICIES_BACKEND` | `local` | `local` ou `vertex`. |
-| `VERTEX_SEARCH_DATASTORE` | sem padrão | Data store, quando o backend é `vertex`. |
+| `VERTEX_SEARCH_DATASTORE` | sem padrão | Data store do Agent Search, quando o backend é `vertex`. O script de indexação imprime o valor. |
 | `LOG_LEVEL` | `INFO` | Nível do log. |
 | `OTEL_DESTINATION` | `none` | `console`, `otlp`, `gcp` ou `none`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | sem padrão | Coletor, quando o destino é `otlp`. |
@@ -313,12 +313,48 @@ O limite de gastos fica na conta de faturamento e é apagado em
 Faturamento → Orçamentos e alertas. O Worker e o subdomínio ficam no Cloudflare:
 `npx wrangler delete` em `infra/cloudflare`.
 
+### Agent Search para a busca de políticas
+
+Executado em 11/12/2026. Sem isto, o serviço usa o índice local, que vai dentro
+da imagem.
+
+```bash
+gcloud services enable discoveryengine.googleapis.com
+
+# Cria o data store (com chunking) e envia docs/politicas. Usa a credencial de
+# `gcloud auth application-default login`. Pode ser rodado de novo depois de
+# mudar uma política; o documento leva cerca de 4 minutos para ficar pesquisável.
+uv run --extra gcp python infra/agent_search/index_policies.py --project $PROJETO
+
+gcloud projects add-iam-policy-binding $PROJETO \
+  --member="serviceAccount:atendimento-demo@$PROJETO.iam.gserviceaccount.com" \
+  --role=roles/discoveryengine.viewer --condition=None
+
+gcloud run services update atendimento --region $REGIAO \
+  --update-env-vars POLICIES_BACKEND=vertex,VERTEX_SEARCH_DATASTORE=projects/$PROJETO/locations/global/collections/default_collection/dataStores/logibr-policies
+```
+
+Para voltar ao índice local: `--update-env-vars POLICIES_BACKEND=local`.
+
+O data store fica em `global`: não há localidade no Brasil. A busca tem faixa
+gratuita de consultas por mês e depois é cobrada por consulta; o índice destes
+documentos ocupa poucos kB. O limite de gastos do projeto cobre só o Cloud Run,
+não a busca. O parser de layout usado na indexação é cobrado à parte pelo
+Document AI, por página; não conferi o valor.
+
+Os testes com o modelo real rodam contra o data store com:
+
+```bash
+EVAL_POLICIES_BACKEND=vertex \
+VERTEX_SEARCH_DATASTORE=projects/$PROJETO/locations/global/collections/default_collection/dataStores/logibr-policies \
+uv run --extra gcp pytest tests/eval
+```
+
+Para apagar: `gcloud` não tem comando para data store; apague em
+Agent Search → Armazenamentos de dados, no console, ou junto com o projeto.
+
 ### Variações não executadas
 
-- **Agent Search** (antigo Vertex AI Search): crie um data store com os
-  arquivos de `docs/politicas`, defina `POLICIES_BACKEND=vertex` e
-  `VERTEX_SEARCH_DATASTORE`, e conceda `roles/discoveryengine.viewer` à conta de
-  serviço.
 - **Gemini pelo Vertex AI, sem chave**: troque o segredo `GOOGLE_API_KEY` por
   `GOOGLE_GENAI_USE_ENTERPRISE=True`, `GOOGLE_CLOUD_PROJECT` e
   `GOOGLE_CLOUD_LOCATION`, e conceda `roles/aiplatform.user`.

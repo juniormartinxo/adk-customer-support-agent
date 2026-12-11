@@ -69,7 +69,7 @@ dois lados.
 ## 7. Como você garante que CPF, e-mail e telefone não chegam ao modelo?
 
 Com dois callbacks registrados no agente
-(`support_agent/agent.py:75`). Um mascara o retorno de toda tool
+(`support_agent/agent.py:77`). Um mascara o retorno de toda tool
 (`support_agent/guards.py:35`) e o outro mascara tudo que vai na
 requisição ao modelo, incluindo o que o usuário digitou
 (`support_agent/guards.py:47`). O teste
@@ -88,12 +88,12 @@ não anonimização.
 ## 9. Como o agente se defende de prompt injection, e o que os testes provam?
 
 Em três camadas. A instrução diz que retorno de tool é dado
-(`support_agent/agent.py:49`). A tool de busca entrega os
+(`support_agent/agent.py:51`). A tool de busca entrega os
 trechos com um aviso (`support_agent/tools.py:35`). E o que o documento
 envenenado pede é impossível por construção. O teste
 `tests/unit/test_agent.py:120`
 usa um modelo roteirizado que obedece ao documento, e a regra recusa. Com o
-modelo real, `tests/eval/test_real_model.py:30`
+modelo real, `tests/eval/test_real_model.py:32`
 confere que o código da campanha não aparece e que `open_refund` não é
 chamada.
 
@@ -132,11 +132,15 @@ métrica nativa é mesmo emitida.
 A busca em nuvem é o Agent Search, o nome atual do Vertex AI Search. A tool
 nativa do ADK para ele, `VertexAiSearchTool`, só pode ser usada sozinha no agente, e este agente tem
 outras três tools. A function tool chama um buscador escolhido pela configuração
-(`support_agent/policies.py:173`), e os dois backends têm o mesmo método
+(`support_agent/policies.py:175`), e os dois backends têm o mesmo método
 `search`: o índice local (`support_agent/policies.py:75`) e o adaptador do Vertex
-(`support_agent/policies.py:142`). O adaptador do Vertex não foi executado contra
-um data store real; só tem teste com uma busca de mentira
-(`tests/unit/test_policies.py:59`).
+(`support_agent/policies.py:142`). O teste unitário do adaptador usa uma busca de
+mentira (`tests/unit/test_policies.py:59`), e ele
+também rodou contra um data store real, que é o modo do serviço publicado. O
+data store é criado por um script (`infra/agent_search/index_policies.py:86`).
+O primeiro eval contra a busca real falhou: o modelo buscou uma palavra solta
+e recebeu zero trechos. A correção foi na descrição da tool, que passou a pedir
+a pergunta inteira (`support_agent/tools.py:270`; decisão 37).
 
 ## 14. Como os evals funcionam? Por que nem todo teste com o modelo real é um eval set?
 
@@ -152,7 +156,7 @@ tudo isso é pulado (`tests/conftest.py:42`).
 ## 15. O que acontece se o Gemini travar ou devolver erro?
 
 Cada chamada ao modelo tem prazo e nova tentativa
-(`support_agent/agent.py:81`); o prazo vem de `MODEL_TIMEOUT_S`
+(`support_agent/agent.py:83`); o prazo vem de `MODEL_TIMEOUT_S`
 (`support_agent/config.py:84`). Se ainda assim falhar, um callback
 devolve uma frase educada ao cliente e registra o erro no log
 (`support_agent/guards.py:75`). Isso entrou depois de um caso

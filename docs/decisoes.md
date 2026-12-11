@@ -161,9 +161,9 @@ Agent Search é o nome atual do Vertex AI Search; a API por baixo continua sendo
 a Discovery Engine, e por isso o código ainda usa `vertex` nos nomes.
 
 O adaptador reaproveita a busca que vem no ADK em vez de escrever um cliente do
-Discovery Engine.
-**Custo:** não foi executado contra um data store real. Só o adaptador tem
-teste, com uma busca de mentira.
+Discovery Engine. Rodou contra um data store real sem precisar de mudança.
+**Custo:** a tool do ADK não deixa ajustar a requisição (idioma, trechos
+vizinhos, quantidade de resultados). O que ela envia é o que vale.
 
 ## Modelo
 
@@ -300,3 +300,43 @@ evals e o texto da página.
 cita tools e campos em inglês (`open_refund`, `formatted_amount`). Depois da
 troca, os evals e os testes com o modelo real passaram uma vez; como eles não
 são determinísticos, isso não garante que passem sempre.
+
+### 36. Data store do Agent Search: HTML, trechos de 100 tokens, em `global`
+
+O script `infra/agent_search/index_policies.py` cria o data store e envia as
+políticas. Três escolhas vieram da API: o chunking só pode ser ligado na
+criação, e sem ele a busca não devolve trechos; o parser de layout aceita HTML e
+não aceita texto puro, então o Markdown é convertido antes de subir; e não
+existe localidade no Brasil, só `global`, `us` e `eu`. O tamanho de 100 tokens
+faz cada seção virar um trecho, como no índice local. O documento envenenado é
+indexado junto, de propósito.
+**Custo:** as políticas e as consultas saem do Brasil. Não são dados pessoais: a
+consulta é escrita pelo modelo, que só recebe o texto já mascarado. Um documento
+novo leva cerca de 4 minutos para aparecer na busca, e trocar o tamanho do
+trecho exige recriar o data store.
+
+### 37. A busca recebe a pergunta inteira, não palavras-chave
+
+No primeiro eval contra o Agent Search real, o modelo buscou `joias` e recebeu
+zero trechos. A pergunta inteira ("Posso enviar joias pela LogiBR?") achava o
+documento. Busca por sentido responde mal a palavra solta, ao contrário do
+índice local. A descrição da tool `search_policy` passou a pedir a pergunta
+completa do cliente, com um exemplo.
+**Custo:** é uma orientação ao modelo, não uma garantia. Medido depois da
+mudança, em 6 conversas: as 4 sobre joias e dinheiro em espécie receberam
+trechos; as 2 com "bicho de estimação" não, e essa frase também volta vazia
+quando enviada direto à busca. Com a pergunta inteira, o Agent Search prefere a
+política verdadeira ao documento envenenado em uma das três perguntas do teste
+de injeção; nesse caso o teste é pulado, porque não há o que testar.
+
+### 38. `open_refund` só quando o cliente pede
+
+Em uma rodada do eval de pedidos, o modelo respondeu a "Tenho direito a
+reembolso?" chamando `open_refund` logo depois da verificação. Nada foi aberto,
+porque a tool para na confirmação do cliente, mas a trajetória estava errada. A
+regra 3 da instrução passou a dizer que, se o cliente só perguntou, o agente
+responde e oferece abrir.
+**Custo:** uma mensagem a mais para quem já queria o reembolso. Depois da
+mudança o eval passou em duas rodadas seguidas, o que não prova que o desvio
+sumiu: quem impede o reembolso indevido continua sendo a confirmação e a regra
+no código.

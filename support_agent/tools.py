@@ -267,7 +267,10 @@ async def search_policy(query: str, tool_context: ToolContext) -> ToolResponse:
     """Busca trechos das políticas da LogiBR (reembolso, prazos, embalagem, atendimento).
 
     Args:
-        query: A dúvida do cliente, em uma frase.
+        query: A pergunta completa do cliente, em uma frase, como ele a faria
+            (ex.: "Qual o prazo para retirar uma encomenda na unidade?"). Não
+            reduza a palavras-chave: a busca compara o sentido da frase, e uma
+            palavra solta pode não encontrar nada.
 
     Returns:
         status "ok" com a lista snippets (source, title, text), que pode vir

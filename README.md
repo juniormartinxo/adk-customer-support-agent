@@ -62,7 +62,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requires_api_key"   # 178 testes, sem chave e sem rede externa
+uv run pytest -m "not requires_api_key"   # 181 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -86,7 +86,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 178 testes sem chave.
+- Lint e os 181 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_real_model.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
@@ -116,16 +116,21 @@ Feito em 11/12/2026, em Linux (WSL2).
   mock eram compartilhados, e o primeiro reembolso gastava o exemplo de todos.
 - O registro de quem abriu a página, conferido no Cloud Logging: IP e país do
   visitante real, e não os do Cloudflare.
+- A busca de políticas no Agent Search (o nome atual do Vertex AI Search), com
+  um data store real: os cinco documentos indexados, incluindo o envenenado, e a
+  busca chamada pelo mesmo adaptador, sem mudança no código dele. Com o Gemini
+  real contra esse data store: o eval de políticas passou, e o agente não
+  obedeceu ao documento envenenado nas duas perguntas em que a busca o entregou
+  (na terceira ela não o entrega, e o teste é pulado). O primeiro eval falhou e
+  mostrou um defeito de descrição de tool, corrigido (decisão 37). É o modo de
+  busca do serviço publicado.
 - O workflow do GitHub Actions, no repositório privado: lint, formatação e os
-  178 testes sem chave, com os 6 do modelo real pulados. A primeira execução
+  testes sem chave, com os 6 do modelo real pulados. A primeira execução
   falhou porque o workflow pedia uma versão da action `setup-uv` que não existe;
   a versão foi fixada e a execução seguinte passou.
 
 **Escrito e não executado**
 
-- Backend de políticas no Agent Search (o nome atual do Vertex AI Search): só o
-  adaptador tem teste, com uma busca de mentira. Em produção, a busca usa o
-  índice local.
 - Exportação para um coletor OTLP (`OTEL_DESTINATION=otlp`).
 
 **Limites que você deve conhecer**
@@ -134,7 +139,12 @@ Feito em 11/12/2026, em Linux (WSL2).
   respondendo 503 ou travando. Por isso o modelo padrão é o Flash-Lite, e por
   isso a chamada ao modelo ganhou prazo e resposta de erro.
 - Os evals rodam uma vez por caso e o juiz é o mesmo modelo do agente. Passar uma
-  vez não prova que passa sempre.
+  vez não prova que passa sempre: no mesmo dia, sem mudança no caso, o eval de
+  pedidos passou em algumas rodadas e falhou em outra (decisão 38).
+- O Agent Search acha a política quando a pergunta usa outras palavras ("chegou
+  quebrada" acha avaria, "cachorro" acha animais vivos), mas não sempre:
+  "bicho de estimação" volta sem resultado. Palavra solta também pode voltar
+  vazia. Cada busca levou de 1 a 2 segundos.
 - Com a chave gratuita, rodar todos os testes com o modelo real de uma vez pode
   esbarrar no limite de chamadas por minuto (erro 429), ainda mais com alguém
   conversando com o serviço publicado, que usa a mesma chave. Aconteceu uma vez;

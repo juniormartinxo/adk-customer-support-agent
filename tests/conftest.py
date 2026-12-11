@@ -115,6 +115,11 @@ def api_mock(monkeypatch):
     """Sobe a API mock com uvicorn em uma thread e aponta o agente para ela."""
     for name in ("MOCK_5XX_RATE", "MOCK_429_RATE", "MOCK_TIMEOUT_RATE", "POLICIES_BACKEND"):
         monkeypatch.delenv(name, raising=False)
+    # Os testes usam o índice local. EVAL_POLICIES_BACKEND=vertex repete os testes
+    # com o modelo real contra o Agent Search (exige VERTEX_SEARCH_DATASTORE,
+    # credenciais do Google Cloud e o extra "gcp").
+    if os.environ.get("EVAL_POLICIES_BACKEND"):
+        monkeypatch.setenv("POLICIES_BACKEND", os.environ["EVAL_POLICIES_BACKEND"])
 
     server = uvicorn.Server(
         uvicorn.Config(
