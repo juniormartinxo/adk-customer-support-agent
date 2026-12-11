@@ -1,0 +1,44 @@
+[project]
+name = "adk-atendimento-demo"
+version = "0.1.0"
+description = "Agente de atendimento da transportadora fictícia LogiBR, feito com Google ADK."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi==0.167.0",
+    "google-adk[eval]==2.16.1",
+    "httpx==0.29.0",
+    "opentelemetry-exporter-otlp-proto-http==1.45.2",
+    "opentelemetry-sdk==1.45.2",
+    "uvicorn==0.56.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Em teste, assert é a ferramenta e os tokens são de mentira.
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "requer_chave_api: chama o modelo Gemini de verdade; é pulado sem GOOGLE_API_KEY",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.17.7",
+]

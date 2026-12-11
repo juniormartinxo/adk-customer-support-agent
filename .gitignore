@@ -1,0 +1,17 @@
+# Segredos: nunca entram no repositório
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# ADK (sessões locais, resultados de eval, depuração)
+.adk/
+*.db
+adk_debug.yaml
+*.evalset_result.json
