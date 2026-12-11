@@ -48,3 +48,40 @@ def test_a_pagina_nao_carrega_nada_de_fora():
     assert "http://" not in html
     assert "https://" not in html
     assert "<script src" not in html
+
+
+def test_abrir_a_pagina_registra_de_onde_veio_o_visitante(logs_json):
+    app = app_como_o_do_adk()
+    servir_pagina(app)
+
+    TestClient(app).get(
+        "/",
+        headers={
+            "X-Visitante-IP": "189.100.200.150",
+            "X-Visitante-Pais": "BR",
+            "User-Agent": "Mozilla/5.0 (teste)",
+        },
+    )
+
+    (registro,) = [r for r in logs_json() if r["message"] == "página aberta"]
+    assert registro["visitante_ip"] == "189.100.200.150"
+    assert registro["visitante_pais"] == "BR"
+    assert registro["navegador"] == "Mozilla/5.0 (teste)"
+
+
+def test_sem_proxy_o_registro_usa_o_endereco_encaminhado(logs_json):
+    app = app_como_o_do_adk()
+    servir_pagina(app)
+
+    TestClient(app).get("/", headers={"X-Forwarded-For": "200.221.11.100, 10.0.0.1"})
+
+    (registro,) = [r for r in logs_json() if r["message"] == "página aberta"]
+    assert registro["visitante_ip"] == "200.221.11.100"
+    assert registro["visitante_pais"] is None
+
+
+def test_a_pagina_pede_que_intermediarios_nao_a_alterem():
+    app = app_como_o_do_adk()
+    servir_pagina(app)
+
+    assert "no-transform" in TestClient(app).get("/").headers["cache-control"]

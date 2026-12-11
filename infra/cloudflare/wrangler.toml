@@ -1,0 +1,13 @@
+# Publicar: npx wrangler deploy  (dentro desta pasta, depois de npx wrangler login)
+name = "atendimento-logibr"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+ORIGEM = "https://atendimento-c2fpnegfqq-rj.a.run.app"
+
+[[routes]]
+pattern = "tecmaster.juniormartins.dev"
+custom_domain = true
