@@ -396,3 +396,25 @@ que não aconteceu, e a memória do serviço, com um `state` de 20 MB por sessã
 junto com ela; os corpos que o navegador manda foram conferidos contra a trava
 uma vez, à mão, e não há teste automático do navegador. Mensagens acima de
 1000 caracteres, que a página já não deixava digitar, são recusadas.
+
+### 42. Orçamento de uso do servidor inteiro, e teto de chamadas por mensagem
+
+Quem tinha a senha podia gastar o saldo pré-pago do Gemini até o fim: não havia
+limite de mensagens, e o ADK permite 500 chamadas ao modelo em uma mensagem só.
+Dois limites, ambos em `main.py`. O primeiro é o parâmetro `max_llm_calls` do
+próprio ADK, em 8: nos eval sets cada mensagem usa duas chamadas, e pedir o
+reembolso usa três. O segundo é um middleware (`UsageBudget`, em
+`support_agent/limits.py`) que conta cada POST aceito pela lista da decisão 39
+em duas janelas deslizantes, 20 por minuto e 300 por dia, e responde 429 com
+`Retry-After` depois disso. Requisição recusada não conta. A página mostra um
+aviso para esperar. O orçamento é do servidor, e não por visitante, porque não
+há em quem confiar para separar visitantes: a senha é uma só, e o IP pode ser
+escrito por quem chama o endereço `run.app` direto (decisão 33).
+**Custo:** quem esgotar o orçamento derruba a demonstração para todos até a
+janela andar: troca disponibilidade por saldo. 300 requisições por dia, a três
+chamadas cada, ainda são até 900 chamadas ao modelo. A contagem fica na
+memória da instância e recomeça quando ela reinicia, o que só vale com uma
+instância (o serviço roda com no máximo uma). Passar de 8 chamadas numa
+mensagem dá erro 500, e não uma resposta educada. Em produção, o limite seria
+por cliente autenticado, e o limite por IP ficaria na borda (Cloudflare ou
+Cloud Armor).

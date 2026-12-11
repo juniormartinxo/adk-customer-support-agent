@@ -42,6 +42,8 @@ uv run python main.py         # terminal 2, porta 8080
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
 | `ACCESS_PASSWORD` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
 | `WEB_UI` | `false` | `true` liga a interface do ADK (`/dev-ui/`) e todas as rotas da API, para uso na própria máquina; o `.env.example` traz `true`. Com `false`, só as rotas que a página usa respondem, e as outras dão 404 (decisão 39). O servidor recusa subir com `true` e `ACCESS_PASSWORD` definida (decisão 40). |
+| `API_REQUESTS_PER_MINUTE`, `API_REQUESTS_PER_DAY` | `20`, `300` | Orçamento de requisições à API (criação de sessão e mensagens), do servidor inteiro. Passou, 429 até a janela andar (decisão 42). Só com `WEB_UI=false`. |
+| `MAX_MODEL_CALLS_PER_MESSAGE` | `8` | Teto de chamadas ao modelo em uma mensagem. O padrão do ADK é 500. |
 | `HOST`, `PORT` | `127.0.0.1`, `8080` | Onde o servidor escuta. |
 
 ## Simular falhas da API

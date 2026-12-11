@@ -23,7 +23,7 @@ uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
 retorna (`support_agent/tools.py:220`). O teste
 `tests/unit/test_agent.py:78` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
-em memória (`main.py:45`), porque o recurso não funciona
+em memória (`main.py:46`), porque o recurso não funciona
 com sessão em banco.
 
 ## 3. O servidor gravou o reembolso, mas a resposta se perdeu. O que acontece?
@@ -157,7 +157,7 @@ tudo isso é pulado (`tests/conftest.py:42`).
 
 Cada chamada ao modelo tem prazo e nova tentativa
 (`support_agent/agent.py:83`); o prazo vem de `MODEL_TIMEOUT_S`
-(`support_agent/config.py:109`). Se ainda assim falhar, um callback
+(`support_agent/config.py:123`). Se ainda assim falhar, um callback
 devolve uma frase educada ao cliente e registra o erro no log
 (`support_agent/guards.py:75`). Isso entrou depois de um caso
 real: durante o desenvolvimento, um modelo sobrecarregado deixou a conversa
@@ -172,12 +172,12 @@ e apagar a sessão de qualquer usuário. A página usa três, e um middleware at
 só essas, por método e caminho inteiro
 (`support_agent/access.py:144`); o resto responde 404. É lista do que fica,
 não do que sai: uma rota nova numa versão futura do ADK já nasce fechada. Ele
-fica por dentro da senha (`main.py:54`), então quem não
+fica por dentro da senha (`main.py:63`), então quem não
 tem a senha recebe 401 em qualquer caminho. O teste monta o app real do ADK e
 confere cada rota que ele cria
 (`tests/unit/test_page_routes_only.py:95`).
 E se alguém publicar sem `WEB_UI`? A interface do ADK fica desligada, porque o
-padrão é o fechado (`support_agent/config.py:85`), e com a senha
+padrão é o fechado (`support_agent/config.py:90`), e com a senha
 definida o servidor nem sobe com `WEB_UI=true`
 (`tests/unit/test_config.py:76`).
 
@@ -188,3 +188,14 @@ Isso eu não vi de primeira: escrevi na decisão 39 que o id da sessão vinha do
 servidor, e uma revisão independente mostrou que o cliente podia escolher. Os
 testes de cada campo recusado estão em
 `tests/unit/test_page_routes_only.py:193`.
+
+## 17. Alguém com a senha consegue gastar todo o seu crédito do Gemini?
+
+Não mais do que o orçamento. Cada mensagem tem um teto de 8 chamadas ao modelo
+(`main.py:51`); sem isso, o padrão do ADK
+é 500. E o servidor inteiro aceita 20 requisições por minuto e 300 por dia
+(`support_agent/limits.py:40`), contadas em janelas deslizantes. O limite
+é global, e não por visitante, de propósito: a senha é uma só e o IP pode ser
+forjado por quem chama o `run.app` direto. O preço é que um abusador derruba a
+demonstração para todos até a janela andar
+(`tests/unit/test_limits.py:68`).

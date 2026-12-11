@@ -26,6 +26,7 @@ from google.adk.cli.fast_api import get_fast_api_app  # noqa: E402
 
 from support_agent.access import PageRoutesOnly, RequirePassword  # noqa: E402
 from support_agent.config import load_server_settings  # noqa: E402
+from support_agent.limits import UsageBudget  # noqa: E402
 from support_agent.observability import configure_logging, configure_telemetry  # noqa: E402
 from support_agent.page import serve_page  # noqa: E402
 
@@ -46,10 +47,18 @@ def create_app() -> FastAPI:
         use_local_storage=False,
         # A interface de desenvolvimento do ADK, em inglês, fica em /dev-ui/.
         web=settings.web_ui,
+        # Sem isto, vale o padrão do ADK: 500 chamadas ao modelo por mensagem.
+        max_llm_calls=settings.max_model_calls_per_message,
     )
     # A página de conversa em português, na raiz.
     serve_page(app)
     if not settings.web_ui:
+        # Por dentro da lista: só requisição válida gasta o orçamento.
+        app.add_middleware(
+            UsageBudget,
+            per_minute=settings.requests_per_minute,
+            per_day=settings.requests_per_day,
+        )
         # Sem a interface do ADK, só as rotas da página. Ver support_agent/access.py.
         app.add_middleware(PageRoutesOnly)
     if settings.access_password:

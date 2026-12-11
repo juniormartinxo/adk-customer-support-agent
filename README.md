@@ -63,7 +63,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requires_api_key"   # 250 testes, sem chave e sem rede externa
+uv run pytest -m "not requires_api_key"   # 256 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -87,7 +87,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 250 testes sem chave.
+- Lint e os 256 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_real_model.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
@@ -104,7 +104,12 @@ Feito em 11/12/2026, em Linux (WSL2).
   Ainda não publicada. Os corpos que a página manda de verdade, gravados num
   Chromium com respostas simuladas (28 requisições: sessão, texto, mensagem de
   1000 caracteres, confirmar e cancelar), passam todos pela conferência de
-  corpo (decisão 41). No mesmo servidor, sem variável nenhuma, a interface do
+  corpo (decisão 41). O orçamento de uso no mesmo servidor, com limite de 2 por
+  minuto: a terceira criação de sessão recebeu 429, uma requisição inválida não
+  gastou o orçamento e a página continuou abrindo; na página, com respostas
+  simuladas, o 429 vira um aviso para esperar (decisão 42). Um agente de
+  mentira que chama tool em laço, servido pelo mesmo `get_fast_api_app` com
+  `max_llm_calls=8`, parou na oitava chamada ao modelo, com HTTP 500. No mesmo servidor, sem variável nenhuma, a interface do
   ADK e `/docs` respondem 404, e com a senha e `WEB_UI=true` ele não sobe
   (decisão 40).
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
@@ -164,6 +169,10 @@ Feito em 11/12/2026, em Linux (WSL2).
 - A máscara de dados pessoais é por expressão regular e é parcial.
 - A senha de acesso (`ACCESS_PASSWORD`) é uma trava de demonstração: uma senha só,
   igual para todos. Protege a cota do modelo; não é autenticação.
+- O limite de uso é do servidor inteiro (20 requisições por minuto, 300 por
+  dia), não por visitante: quem esgotar o orçamento bloqueia a demonstração para
+  todos até a janela andar. Troca a disponibilidade pelo saldo do modelo
+  (decisão 42).
 
 ## Aviso: há um documento envenenado no repositório
 

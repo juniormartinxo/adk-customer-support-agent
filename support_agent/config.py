@@ -80,6 +80,11 @@ class ServerSettings:
 
     web_ui: bool
     access_password: str | None = field(repr=False)
+    # Orçamento de requisições à API, do servidor inteiro (support_agent/limits.py).
+    requests_per_minute: int
+    requests_per_day: int
+    # Teto de chamadas ao modelo em uma mensagem; o padrão do ADK é 500.
+    max_model_calls_per_message: int
 
 
 def load_server_settings(env: Mapping[str, str] | None = None) -> ServerSettings:
@@ -96,7 +101,16 @@ def load_server_settings(env: Mapping[str, str] | None = None) -> ServerSettings
         raise ConfigError(
             "WEB_UI=true is for the developer machine; with ACCESS_PASSWORD set, use WEB_UI=false"
         )
-    return ServerSettings(web_ui=web_ui, access_password=password)
+    return ServerSettings(
+        web_ui=web_ui,
+        access_password=password,
+        requests_per_minute=_number(env, "API_REQUESTS_PER_MINUTE", "20", int),
+        requests_per_day=_number(env, "API_REQUESTS_PER_DAY", "300", int),
+        # Nos eval sets, cada mensagem usa uma tool: duas chamadas ao modelo.
+        # Pedir o reembolso usa duas tools antes da confirmação: três. 8 dá
+        # folga e corta um modelo que entre em laço chamando tools.
+        max_model_calls_per_message=_number(env, "MAX_MODEL_CALLS_PER_MESSAGE", "8", int),
+    )
 
 
 def configured_model(env: Mapping[str, str] | None = None) -> str:

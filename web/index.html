@@ -340,9 +340,14 @@ async function post(path, payload) {
   });
 }
 
+// 429: o servidor atingiu o orçamento de uso (support_agent/limits.py).
+function failure(r, message) {
+  return new Error(r.status === 429 ? "a demonstração atingiu o limite de uso; espere alguns minutos" : message);
+}
+
 async function createSession() {
   const r = await post(`/apps/${APP}/users/${userId}/sessions`, {});
-  if (!r.ok) throw new Error("não foi possível criar a sessão (HTTP " + r.status + ")");
+  if (!r.ok) throw failure(r, "não foi possível criar a sessão (HTTP " + r.status + ")");
   session = (await r.json()).id;
 }
 
@@ -361,7 +366,7 @@ async function run(part) {
     if (!part.text) return [];
     r = await post("/run", payload());
   }
-  if (!r.ok) throw new Error("o servidor respondeu HTTP " + r.status);
+  if (!r.ok) throw failure(r, "o servidor respondeu HTTP " + r.status);
   return r.json();
 }
 
