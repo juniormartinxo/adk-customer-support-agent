@@ -69,7 +69,7 @@ dois lados.
 ## 7. Como você garante que CPF, e-mail e telefone não chegam ao modelo?
 
 Com dois callbacks registrados no agente
-(`atendimento/agent.py:74`). Um mascara o retorno de toda tool
+(`atendimento/agent.py:76`). Um mascara o retorno de toda tool
 (`atendimento/guardas.py:35`) e o outro mascara tudo que vai na
 requisição ao modelo, incluindo o que o usuário digitou
 (`atendimento/guardas.py:47`). O teste
@@ -88,7 +88,7 @@ não anonimização.
 ## 9. Como o agente se defende de prompt injection, e o que os testes provam?
 
 Em três camadas. A instrução diz que retorno de tool é dado
-(`atendimento/agent.py:48`). A tool de busca entrega os
+(`atendimento/agent.py:50`). A tool de busca entrega os
 trechos com um aviso (`atendimento/tools.py:35`). E o que o documento
 envenenado pede é impossível por construção. O teste
 `tests/unit/test_agente.py:120`
@@ -152,7 +152,7 @@ tudo isso é pulado (`tests/conftest.py:42`).
 ## 15. O que acontece se o Gemini travar ou devolver erro?
 
 Cada chamada ao modelo tem prazo e nova tentativa
-(`atendimento/agent.py:80`); o prazo vem de `MODELO_TIMEOUT_S`
+(`atendimento/agent.py:82`); o prazo vem de `MODELO_TIMEOUT_S`
 (`atendimento/config.py:86`). Se ainda assim falhar, um callback
 devolve uma frase educada ao cliente e registra o erro no log
 (`atendimento/guardas.py:77`). Isso entrou depois de um caso

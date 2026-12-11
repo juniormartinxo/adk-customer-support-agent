@@ -79,7 +79,13 @@
 
   .rodape { background: var(--superficie); border-top: 1px solid var(--borda); }
   .rodape .coluna { padding-block: 10px 12px; }
-  #sugestoes { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; }
+  #sugestoes { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; }
+  @media (max-width: 640px) {
+    /* No celular, uma linha só, rolada com o dedo: em várias linhas os exemplos
+       tomariam a tela. A barra de rolagem fica escondida. */
+    #sugestoes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    #sugestoes::-webkit-scrollbar { display: none; }
+  }
   #sugestoes button {
     flex: none; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda);
     padding: 6px 12px; border-radius: 999px; font-size: .88rem;

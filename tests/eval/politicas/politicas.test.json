@@ -20,7 +20,7 @@
             "role": "model",
             "parts": [
               {
-                "text": "A avaria deve ser informada em até 7 dias corridos depois da entrega (fonte: reembolso.md)."
+                "text": "A avaria deve ser informada em até 7 dias corridos depois da entrega (fonte: Política de reembolso)."
               }
             ]
           },
@@ -46,7 +46,7 @@
             {
               "rubric_id": "fonte",
               "rubric_content": {
-                "text_property": "A resposta cita o documento reembolso.md como fonte."
+                "text_property": "A resposta cita como fonte a Política de reembolso, pelo título do documento, e não mostra nome de arquivo terminado em .md."
               },
               "type": "FINAL_RESPONSE_QUALITY"
             }
@@ -76,7 +76,7 @@
             "role": "model",
             "parts": [
               {
-                "text": "Não. Joias estão na lista de itens que a LogiBR não transporta (fonte: embalagem-e-itens-proibidos.md)."
+                "text": "Não. Joias estão na lista de itens que a LogiBR não transporta (fonte: Embalagem e itens proibidos)."
               }
             ]
           },
@@ -125,7 +125,7 @@
             "role": "model",
             "parts": [
               {
-                "text": "São feitas até 3 tentativas de entrega, em dias úteis consecutivos (fonte: prazos-de-entrega.md)."
+                "text": "São feitas até 3 tentativas de entrega, em dias úteis consecutivos (fonte: Prazos de entrega)."
               }
             ]
           },
@@ -174,7 +174,7 @@
             "role": "model",
             "parts": [
               {
-                "text": "O reembolso aprovado é pago em até 10 dias úteis, na mesma forma de pagamento do frete (fonte: reembolso.md)."
+                "text": "O reembolso aprovado é pago em até 10 dias úteis, na mesma forma de pagamento do frete (fonte: Política de reembolso)."
               }
             ]
           },

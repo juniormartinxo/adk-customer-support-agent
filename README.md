@@ -130,6 +130,10 @@ Feito em 11/12/2026, em Linux (WSL2).
   isso a chamada ao modelo ganhou prazo e resposta de erro.
 - Os evals rodam uma vez por caso e o juiz é o mesmo modelo do agente. Passar uma
   vez não prova que passa sempre.
+- Com a chave gratuita, rodar todos os testes com o modelo real de uma vez pode
+  esbarrar no limite de chamadas por minuto (erro 429), ainda mais com alguém
+  conversando com o serviço publicado, que usa a mesma chave. Aconteceu uma vez;
+  os testes que falharam passaram quando repetidos sozinhos, um minuto depois.
 - A sessão é em memória. A conversa se perde quando o processo reinicia.
 - A máscara de dados pessoais é por expressão regular e é parcial.
 - A senha de acesso (`ACESSO_SENHA`) é uma trava de demonstração: uma senha só,
