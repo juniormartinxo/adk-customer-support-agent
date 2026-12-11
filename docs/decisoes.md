@@ -444,3 +444,15 @@ via as rotas, os campos e a regra de idempotência. Agora as três estão
 desligadas, e sem token só `/healthz` responde.
 **Custo:** quem desenvolve a API mock perde a documentação interativa; a
 referência passa a ser o código e os testes.
+
+### 45. A máscara aceita espaço como separador
+
+A revisão independente achou dois formatos que passavam sem máscara para o
+modelo: CPF digitado com espaços (`123 456 789 09`) e celular com o 9 separado
+(`11 9 1234 5678`). As expressões passaram a aceitar espaço no lugar de ponto e
+hífen no CPF, e espaço ou hífen depois do 9 no telefone. Os testes de texto que
+não é dado pessoal ganharam números separados por espaço, que continuam
+intactos.
+**Custo:** continua sendo expressão regular (decisão 14): nome e endereço
+passam, e um formato que ninguém testou também. Um número de 11 dígitos
+separado por espaços nos mesmos lugares de um CPF vira CPF mascarado.

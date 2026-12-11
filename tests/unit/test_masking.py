@@ -9,6 +9,9 @@ from support_agent.masking import mask, mask_text
         ("CPF 123.456.789-09", "CPF ***.***.***-09"),
         ("CPF 12345678909", "CPF ***.***.***-09"),
         ("cpf:123.456.789-09.", "cpf:***.***.***-09."),
+        # Digitado com espaços no lugar de ponto e hífen: passava sem máscara.
+        ("CPF 123 456 789 09", "CPF ***.***.***-09"),
+        ("CPF 123.456.789 09", "CPF ***.***.***-09"),
     ],
 )
 def test_masks_cpf(raw, expected):
@@ -35,6 +38,10 @@ def test_masks_email(raw, expected):
         "11 91234 5678",
         "(11) 1234-5678",
         "1112345678",
+        # O 9 do celular separado do resto: passava sem máscara.
+        "11 9 1234 5678",
+        "(11) 9 1234-5678",
+        "+55 11 9 1234 5678",
     ],
 )
 def test_masks_phone_in_several_formats(raw):
@@ -55,6 +62,8 @@ def test_masks_several_values_in_one_text():
         "2026-12-11T14:02:33.120+00:00",
         "chave 3f2b8c1e-7a4d-4e9b-9c55-0a1b2c3d4e5f",
         "prazo de 30 dias e teto de 5000.00",
+        "lotes 100 200 300 e 400",
+        "pedidos LBR-1001 LBR-1002 LBR-1003",
     ],
 )
 def test_leaves_non_personal_data_alone(text):
