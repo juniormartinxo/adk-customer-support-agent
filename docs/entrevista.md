@@ -194,7 +194,7 @@ testes de cada campo recusado estão em
 Não mais do que o orçamento. Cada mensagem tem um teto de 8 chamadas ao modelo
 (`main.py:51`); sem isso, o padrão do ADK
 é 500. E o servidor inteiro aceita 20 requisições por minuto e 300 por dia
-(`support_agent/limits.py:44`), contadas em janelas deslizantes. O limite
+(`support_agent/limits.py:58`), contadas em janelas deslizantes. O limite
 é global, e não por visitante, de propósito: a senha é uma só e o IP pode ser
 forjado por quem chama o `run.app` direto. O preço é que um abusador derruba a
 demonstração para todos até a janela andar
@@ -215,6 +215,6 @@ Agora é. O endereço `run.app` do Cloud Run é público, e quem o chamava diret
 escolhia o IP do log. O Worker do Cloudflare passou a mandar um segredo, e o
 servidor recusa quem não o traz, antes até da senha
 (`support_agent/access.py:71`). Com o IP confiável, o orçamento ganhou
-um nível por IP (`support_agent/limits.py:67`), que só liga quando o
+um nível por IP (`support_agent/limits.py:81`), que só liga quando o
 segredo está configurado (`main.py:64`). O global continua: quem
 troca de IP escapa do limite por visitante, não do saldo.

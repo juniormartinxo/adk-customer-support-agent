@@ -491,6 +491,10 @@ minuto e 60 por dia. Uma pessoa só não esgota mais o orçamento de todos.
 **Custo:** mais um segredo, em dois fornecedores, que precisa ser trocado nos
 dois juntos; a ordem do deploy importa (o Worker com o segredo antes do
 servidor, senão tudo responde 403). O Cloudflare continua vendo todo o tráfego.
-Visitantes atrás do mesmo IP (uma empresa, uma rede móvel) dividem o limite. O
+Visitantes atrás do mesmo IP (uma empresa, uma rede móvel) dividem o limite.
+O IPv6 conta pelo bloco `/64`, que é o que uma conexão recebe do provedor: a
+revisão de código mostrou que, contando por endereço, a pessoa trocava de
+endereço dentro do próprio bloco e escapava do limite. O servidor acompanha até
+2000 visitantes; acima disso, os mais antigos saem da conta. O
 limite global continua sendo a defesa do saldo: quem troca de IP passa pelo
 limite por visitante, mas não pelo global.

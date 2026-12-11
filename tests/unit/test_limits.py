@@ -140,3 +140,14 @@ def test_visitor_limit_does_not_spend_the_global_budget_when_refused(clock):
 
     assert client.post("/run", headers=visitor("189.2.2.2")).status_code == 200
     assert client.post("/run", headers=visitor("177.3.3.3")).status_code == 200
+
+
+def test_ipv6_visitor_is_counted_by_its_64_block(clock):
+    # Quem tem IPv6 recebe um bloco /64 inteiro e troca de endereço à vontade:
+    # contar por endereço deixaria a pessoa escapar do limite.
+    client = client_with(clock, per_minute=100, per_day=1000, per_visitor=(2, 50))
+    client.post("/run", headers=visitor("2804:14c:1:2::1"))
+    client.post("/run", headers=visitor("2804:14c:1:2:aaaa::9"))
+
+    assert client.post("/run", headers=visitor("2804:14c:1:2:ffff:1:2:3")).status_code == 429
+    assert client.post("/run", headers=visitor("2804:14c:1:3::1")).status_code == 200

@@ -9,6 +9,7 @@ endereço run.app direto escreve o IP que quiser.
 
 from __future__ import annotations
 
+import ipaddress
 import time
 from collections import OrderedDict, deque
 from collections.abc import Callable
@@ -41,6 +42,19 @@ class _Window:
         self._accepted.append(now)
 
 
+def _visitor_key(ip: str) -> str:
+    """IPv4 conta por endereço; IPv6, pelo bloco /64, que é o que uma conexão
+    recebe do provedor. Contar por endereço IPv6 deixaria a pessoa trocar de
+    endereço dentro do próprio bloco e escapar do limite."""
+    try:
+        address = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return ip
+    if address.version == 6:
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)
+
+
 class UsageBudget:
     """Middleware ASGI: cada POST gasta uma unidade das duas janelas.
 
@@ -67,7 +81,7 @@ class UsageBudget:
     def _visitor_windows(self, scope: Scope) -> tuple[_Window, ...]:
         if self._per_visitor is None:
             return ()
-        ip = Headers(scope=scope).get(VISITOR_HEADER, "")[:64]
+        ip = _visitor_key(Headers(scope=scope).get(VISITOR_HEADER, "")[:64])
         if not ip:
             return ()
         if ip not in self._visitors:
