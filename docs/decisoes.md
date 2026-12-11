@@ -435,3 +435,12 @@ como texto, nunca como HTML (decisão 30): ela é a segunda barreira.
 `<style>`, sem atributos `style=` nem `on…=`; qualquer recurso externo novo
 exige mudar a política. Os cabeçalhos estão só na página, não nas respostas
 JSON da API.
+
+### 44. A API mock não publica a própria documentação
+
+O endereço da API mock no Cloud Run é público, e o FastAPI serve `/docs`,
+`/redoc` e `/openapi.json` sem passar pelo token. Quem descobrisse o endereço
+via as rotas, os campos e a regra de idempotência. Agora as três estão
+desligadas, e sem token só `/healthz` responde.
+**Custo:** quem desenvolve a API mock perde a documentação interativa; a
+referência passa a ser o código e os testes.

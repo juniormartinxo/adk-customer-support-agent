@@ -193,3 +193,9 @@ def test_api_keeps_a_bounded_number_of_conversations(api, monkeypatch):
 
     # A conversa mais antiga foi descartada: volta ao estado inicial.
     assert api.get("/orders/LBR-1001", headers=CONVERSATION_A).json()["refund_id"] is None
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_api_does_not_describe_itself_to_strangers(api, path):
+    # O endereço da API mock é público. Sem token, só /healthz responde.
+    assert api.get(path).status_code == 404

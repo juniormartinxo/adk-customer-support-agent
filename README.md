@@ -63,7 +63,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requires_api_key"   # 259 testes, sem chave e sem rede externa
+uv run pytest -m "not requires_api_key"   # 262 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -87,7 +87,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 259 testes sem chave.
+- Lint e os 262 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_real_model.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:

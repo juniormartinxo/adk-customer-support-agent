@@ -173,7 +173,9 @@ def create_app(token: str | None = None, today: Callable[[], date] = today_in_br
     if not token:
         raise RuntimeError("Set API_TOKEN to start the mock API")
 
-    app = FastAPI(title="LogiBR API (mock)")
+    # Sem /docs, /redoc e /openapi.json: o endereço é público, e o FastAPI os
+    # serve sem passar pelo token.
+    app = FastAPI(title="LogiBR API (mock)", docs_url=None, redoc_url=None, openapi_url=None)
     states: OrderedDict[str, _State] = OrderedDict()
 
     def request_state(request: Request) -> _State:
