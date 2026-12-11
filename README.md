@@ -116,6 +116,10 @@ Feito em 11/12/2026, em Linux (WSL2).
   mock eram compartilhados, e o primeiro reembolso gastava o exemplo de todos.
 - O registro de quem abriu a página, conferido no Cloud Logging: IP e país do
   visitante real, e não os do Cloudflare.
+- O workflow do GitHub Actions, no repositório privado: lint, formatação e os
+  178 testes sem chave, com os 6 do modelo real pulados. A primeira execução
+  falhou porque o workflow pedia uma versão da action `setup-uv` que não existe;
+  a versão foi fixada e a execução seguinte passou.
 
 **Escrito e não executado**
 
@@ -123,8 +127,6 @@ Feito em 11/12/2026, em Linux (WSL2).
   adaptador tem teste, com uma busca de mentira. Em produção, a busca usa o
   índice local.
 - Exportação para um coletor OTLP (`OTEL_DESTINATION=otlp`).
-- O workflow do GitHub Actions: os mesmos comandos passaram em uma cópia limpa
-  do repositório, mas o workflow nunca rodou no GitHub.
 
 **Limites que você deve conhecer**
 
