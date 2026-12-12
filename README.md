@@ -63,7 +63,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requires_api_key"   # 284 testes, sem chave e sem rede externa
+uv run pytest -m "not requires_api_key"   # 292 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -87,7 +87,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 284 testes sem chave.
+- Lint e os 292 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_real_model.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
@@ -123,6 +123,10 @@ Feito em 11/12/2026, em Linux (WSL2).
   chamada com HTTP 500. Por isso entrou o callback que troca a oitava chamada
   por uma resposta educada; ele tem teste com modelo roteirizado, mas não foi
   exercitado em produção.
+- O dono do pedido (decisão 48): com o Gemini real, os 6 testes com o índice
+  local passaram, e contra o Agent Search 5 passaram e 1 foi pulado (a busca
+  não entregou o documento envenenado). O pedido de outro cliente só tem teste
+  com modelo roteirizado.
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
   gravado.
 - Exportação de traces e métricas no modo `console`.

@@ -20,7 +20,7 @@ from google.adk.tools import ToolContext
 
 from .api_client import ApiClient, ApiError, UnavailableError
 from .clock import today
-from .config import ConfigError, load_config
+from .config import CUSTOMER_STATE_KEY, ConfigError, load_config
 from .masking import mask_text
 from .observability import TOOL_CALLS, conversation
 from .policies import SearchError, create_retriever
@@ -38,6 +38,10 @@ CONTENT_NOTICE = (
 )
 
 ToolResponse = dict[str, Any]
+
+
+class UnknownCustomer(Exception):
+    """A conversa não tem cliente identificado pelo servidor."""
 
 
 def _error(code: str, message: str, *, retryable: bool = False) -> ToolResponse:
@@ -69,6 +73,11 @@ def _tool(func: Callable[..., Awaitable[ToolResponse]]) -> Callable[..., Awaitab
                 response = _error(
                     "invalid_data", "A API devolveu dados do pedido em formato inesperado."
                 )
+            except UnknownCustomer:
+                logger.error("conversation without an identified customer")
+                response = _error(
+                    "customer_unknown", "Não foi possível identificar o cliente desta conversa."
+                )
             except ConfigError:
                 logger.exception("invalid configuration")
                 response = _error("configuration", "O serviço está mal configurado.")
@@ -92,11 +101,23 @@ def _tool(func: Callable[..., Awaitable[ToolResponse]]) -> Callable[..., Awaitab
     return wrapper
 
 
-def _client() -> ApiClient:
+def _client(tool_context: ToolContext) -> ApiClient:
+    """Cliente da API em nome do cliente da conversa.
+
+    O cliente vem do estado da sessão, gravado pelo servidor
+    (guards.identify_customer). Não é argumento da tool: o modelo não escolhe
+    nem vê de quem é a conversa. O visitante também não escreve nesse estado,
+    porque a criação de sessão e o /run só aceitam o formato da página
+    (access.PageRoutesOnly). Sem cliente, a tool recusa em vez de seguir.
+    """
+    customer = tool_context.state.get(CUSTOMER_STATE_KEY)
+    if not customer:
+        raise UnknownCustomer
     config = load_config()
     return ApiClient(
         config.api_base_url,
         config.api_token,
+        customer_id=customer,
         timeout_s=config.api_timeout_s,
         max_attempts=config.api_max_attempts,
     )
@@ -137,7 +158,10 @@ async def get_order(order_id: str, tool_context: ToolContext) -> ToolResponse:
     order_id = _normalize_order_id(order_id)
     if order_id is None:
         return _FORMAT_ERROR
-    return {"status": "ok", "order": await _client().get_order(order_id)}
+    order = await _client(tool_context).get_order(order_id)
+    # De quem é o pedido não interessa ao modelo: ele não vê quem é o cliente.
+    order.pop("customer_id", None)
+    return {"status": "ok", "order": order}
 
 
 @_tool
@@ -158,7 +182,7 @@ async def check_refund_eligibility(order_id: str, tool_context: ToolContext) -> 
     order_id = _normalize_order_id(order_id)
     if order_id is None:
         return _FORMAT_ERROR
-    order = Order.from_api(await _client().get_order(order_id))
+    order = Order.from_api(await _client(tool_context).get_order(order_id))
     result = evaluate_refund(order, today())
     return {
         "status": "ok",
@@ -197,7 +221,7 @@ async def open_refund(order_id: str, reason: str, tool_context: ToolContext) -> 
     # A regra roda aqui em toda chamada: antes de pedir a confirmação e de novo
     # quando a confirmação chega, logo antes do POST. O resultado de uma chamada
     # anterior a check_refund_eligibility não é reaproveitado.
-    api = _client()
+    api = _client(tool_context)
     order = Order.from_api(await api.get_order(order_id))
     result = evaluate_refund(order, today())
     if not result.eligible:

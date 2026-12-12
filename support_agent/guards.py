@@ -22,7 +22,7 @@ from google.adk.tools import ToolContext
 from google.adk.tools.base_tool import BaseTool
 from google.genai import types
 
-from .config import MAX_MODEL_CALLS_PER_MESSAGE
+from .config import CUSTOMER_STATE_KEY, DEMO_CUSTOMER_ID, MAX_MODEL_CALLS_PER_MESSAGE
 from .masking import mask, mask_text
 from .observability import conversation
 
@@ -72,6 +72,18 @@ def _mask_part(part: types.Part) -> types.Part:
         call = part.function_call.model_copy(update={"args": mask(part.function_call.args)})
         return part.model_copy(update={"function_call": call})
     return part
+
+
+def identify_customer(callback_context: CallbackContext) -> None:
+    """before_agent_callback: grava no estado da sessão de quem é a conversa.
+
+    Na demonstração, todo visitante é o mesmo cliente fictício. Em produção,
+    este é o ponto onde entraria a identidade autenticada (por exemplo, o
+    usuário que o provedor de identidade pôs na requisição). O valor fica no
+    estado, e não na conversa: o modelo não o vê.
+    """
+    if not callback_context.state.get(CUSTOMER_STATE_KEY):
+        callback_context.state[CUSTOMER_STATE_KEY] = DEMO_CUSTOMER_ID
 
 
 TOO_MANY_STEPS_MESSAGE = (

@@ -183,7 +183,11 @@ def test_mock_api_logs_the_request_with_the_received_correlation_id(logs_json):
 
     api.get(
         "/orders/LBR-1001",
-        headers={"Authorization": "Bearer t", "X-Correlation-ID": "sessao-abc"},
+        headers={
+            "Authorization": "Bearer t",
+            "X-Correlation-ID": "sessao-abc",
+            "X-Customer-Id": "CLI-0001",
+        },
     )
 
     entry = next(r for r in logs_json() if r["message"] == "request served")

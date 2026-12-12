@@ -32,7 +32,9 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from support_agent.api_client import CUSTOMER_ID_HEADER
 from support_agent.clock import today as today_in_brazil
+from support_agent.config import DEMO_CUSTOMER_ID
 from support_agent.observability import CORRELATION_ID_HEADER, conversation
 
 logger = logging.getLogger(__name__)
@@ -51,10 +53,14 @@ def seed_orders(today: date) -> dict[str, dict[str, Any]]:
     def day(n: int) -> str:
         return (today + timedelta(days=n)).isoformat()
 
-    def order(order_id: str, name: str, cpf: str, **fields: Any) -> dict[str, Any]:
+    def order(
+        order_id: str, name: str, cpf: str, customer_id: str = DEMO_CUSTOMER_ID, **fields: Any
+    ) -> dict[str, Any]:
         username = name.split()[0].lower()
         base = {
             "order_id": order_id,
+            # De quem é o pedido. A API só o mostra a esse cliente.
+            "customer_id": customer_id,
             "damage_reported_on": None,
             "refund_id": None,
             "recipient": {
@@ -147,6 +153,18 @@ def seed_orders(today: date) -> dict[str, dict[str, Any]]:
             declared_value="900.00",
             refund_id="RMB-0001",
         ),
+        # De outro cliente: quem conversa na demonstração não o enxerga.
+        order(
+            "LBR-2001",
+            "Helena Prado",
+            "888.111.444-02",
+            customer_id="CLI-0002",
+            status="delivered",
+            delivery_deadline=day(-12),
+            delivery_date=day(-2),
+            shipping_cost="50.00",
+            declared_value="400.00",
+        ),
     ]
     return {p["order_id"]: p for p in orders}
 
@@ -208,9 +226,25 @@ def create_app(token: str | None = None, today: Callable[[], date] = today_in_br
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    def find_order(order_id: str, state: _State) -> dict[str, Any]:
+    def require_customer(
+        customer: Annotated[str | None, Header(alias=CUSTOMER_ID_HEADER)] = None,
+    ) -> str:
+        # Numa API de verdade, o cliente viria de um token do próprio cliente,
+        # e não de um cabeçalho que o agente escolhe. Aqui o agente é o único
+        # que chama, com o token de serviço, e repassa quem o servidor identificou.
+        if not customer:
+            raise HTTPException(
+                status_code=400, detail=f"cabeçalho {CUSTOMER_ID_HEADER} obrigatório"
+            )
+        return customer[:64]
+
+    injected_customer = Depends(require_customer)
+
+    def find_order(order_id: str, state: _State, customer: str) -> dict[str, Any]:
         order = seed_orders(today()).get(order_id)
-        if order is None:
+        # Pedido de outro cliente responde igual a pedido inexistente: quem
+        # tenta não descobre que o código existe.
+        if order is None or order["customer_id"] != customer:
             raise HTTPException(status_code=404, detail="pedido não encontrado")
         if order_id in state.refund_by_order:
             order["refund_id"] = state.refund_by_order[order_id]
@@ -266,8 +300,10 @@ def create_app(token: str | None = None, today: Callable[[], date] = today_in_br
         return {"status": "ok"}
 
     @app.get("/orders/{order_id}", dependencies=[Depends(require_token)])
-    def get_order(order_id: str, state: _State = injected_state) -> dict[str, Any]:
-        return find_order(order_id, state)
+    def get_order(
+        order_id: str, state: _State = injected_state, customer: str = injected_customer
+    ) -> dict[str, Any]:
+        return find_order(order_id, state, customer)
 
     @app.post("/refunds", status_code=201, dependencies=[Depends(require_token)])
     def open_refund(
@@ -275,6 +311,7 @@ def create_app(token: str | None = None, today: Callable[[], date] = today_in_br
         response: Response,
         idempotency_key: Annotated[str | None, Header()] = None,
         state: _State = injected_state,
+        customer: str = injected_customer,
     ) -> dict[str, Any]:
         if not idempotency_key:
             raise HTTPException(status_code=400, detail="cabeçalho Idempotency-Key obrigatório")
@@ -292,7 +329,7 @@ def create_app(token: str | None = None, today: Callable[[], date] = today_in_br
             response.headers["Idempotent-Replay"] = "true"
             return previous["refund"]
 
-        order = find_order(payload.order_id, state)
+        order = find_order(payload.order_id, state, customer)
         if order["refund_id"]:
             raise HTTPException(
                 status_code=409,

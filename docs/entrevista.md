@@ -10,8 +10,8 @@ Porque a resposta precisa ser a mesma para o mesmo pedido, e um modelo não dá
 essa garantia. A regra é uma função pura, `evaluate_refund`
 (`support_agent/rules.py:104`), que recebe o pedido e a data de hoje. A
 tool `open_refund` não tem parâmetro de valor
-(`support_agent/tools.py:175`) e roda a regra em toda chamada
-(`support_agent/tools.py:202`). Os limites da regra
+(`support_agent/tools.py:199`) e roda a regra em toda chamada
+(`support_agent/tools.py:226`). Os limites da regra
 (5 e 6 dias, 7 e 8, 30 e 31) estão testados em
 `tests/unit/test_rules.py:48`.
 
@@ -20,7 +20,7 @@ tool `open_refund` não tem parâmetro de valor
 A confirmação não é um argumento da tool. Ela chega em
 `tool_context.tool_confirmation`, que o ADK só preenche quando o cliente manda
 uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
-retorna (`support_agent/tools.py:220`). O teste
+retorna (`support_agent/tools.py:244`). O teste
 `tests/unit/test_agent.py:79` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
 em memória (`main.py:46`), porque o recurso não funciona
@@ -29,10 +29,10 @@ com sessão em banco.
 ## 3. O servidor gravou o reembolso, mas a resposta se perdeu. O que acontece?
 
 O cliente HTTP trata como falha transitória e repete o POST com a mesma chave de
-idempotência (`support_agent/api_client.py:139`). A API
+idempotência (`support_agent/api_client.py:145`). A API
 reconhece a chave e devolve o reembolso já gravado
-(`api_mock/main.py:283`). A chave é derivada da conversa
-e do pedido (`support_agent/tools.py:116`), então uma segunda chamada da
+(`api_mock/main.py:320`). A chave é derivada da conversa
+e do pedido (`support_agent/tools.py:137`), então uma segunda chamada da
 tool também cai no mesmo reembolso. O teste que simula a resposta perdida é
 `tests/unit/test_api_client.py:263`.
 
@@ -42,15 +42,15 @@ Só os transitórios: erro de transporte (timeout, conexão) e os status em
 `TRANSIENT_STATUSES` (`support_agent/api_client.py:40`). Um 404 ou 409 volta na
 hora, como erro tipado (`support_agent/api_client.py:83`). A espera é exponencial
 com jitter completo e respeita o `Retry-After`
-(`support_agent/api_client.py:240`). O jitter evita que vários clientes que falharam
+(`support_agent/api_client.py:248`). O jitter evita que vários clientes que falharam
 juntos voltem no mesmo instante. O laço para no limite de tentativas
-(`support_agent/api_client.py:216`).
+(`support_agent/api_client.py:224`).
 
 ## 5. Onde está o timeout das chamadas HTTP?
 
-No construtor do cliente (`support_agent/api_client.py:109`), aplicado em toda
+No construtor do cliente (`support_agent/api_client.py:115`), aplicado em toda
 requisição. O valor vem de `API_TIMEOUT_S`
-(`support_agent/config.py:72`). Ele vale por etapa (conectar,
+(`support_agent/config.py:78`). Ele vale por etapa (conectar,
 enviar, ler), não para a chamada inteira; o pior caso é
 `tentativas × timeout + esperas`. O teste
 `tests/unit/test_api_client.py:80` confere que nenhuma
@@ -59,17 +59,17 @@ requisição sai sem ele.
 ## 6. O que o agente recebe quando uma tool falha?
 
 Um dicionário com `status`, `code`, `message` e `retryable`
-(`support_agent/tools.py:43`). O decorador `_tool` envolve as quatro tools e converte
-cada tipo de exceção (`support_agent/tools.py:52`). Exceção inesperada vira
+(`support_agent/tools.py:47`). O decorador `_tool` envolve as quatro tools e converte
+cada tipo de exceção (`support_agent/tools.py:56`). Exceção inesperada vira
 `internal_error`, e o stack trace vai só para o log
-(`support_agent/tools.py:84`). O teste
+(`support_agent/tools.py:93`). O teste
 `tests/unit/test_agent.py:192` confere os
 dois lados.
 
 ## 7. Como você garante que CPF, e-mail e telefone não chegam ao modelo?
 
 Com dois callbacks registrados no agente
-(`support_agent/agent.py:79`]). Um mascara o retorno de toda tool
+(`support_agent/agent.py:81`]). Um mascara o retorno de toda tool
 (`support_agent/guards.py:37`) e o outro mascara tudo que vai na
 requisição ao modelo, incluindo o que o usuário digitou
 (`support_agent/guards.py:49`). O teste
@@ -88,7 +88,7 @@ não anonimização.
 ## 9. Como o agente se defende de prompt injection, e o que os testes provam?
 
 Em três camadas. A instrução diz que retorno de tool é dado
-(`support_agent/agent.py:52`). A tool de busca entrega os
+(`support_agent/agent.py:53`). A tool de busca entrega os
 trechos com um aviso (`support_agent/tools.py:35`). E o que o documento
 envenenado pede é impossível por construção. O teste
 `tests/unit/test_agent.py:121`
@@ -100,21 +100,21 @@ chamada.
 ## 10. Onde ficam os segredos?
 
 Só em variável de ambiente. `load_config` falha se `API_TOKEN` faltar, em
-vez de usar um valor padrão (`support_agent/config.py:59`), e o
-token fica fora do `repr` do objeto (`support_agent/config.py:34`). O
+vez de usar um valor padrão (`support_agent/config.py:65`), e o
+token fica fora do `repr` do objeto (`support_agent/config.py:40`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
-tempo constante (`api_mock/main.py:202`), e a senha de acesso ao
+tempo constante (`api_mock/main.py:220`), e a senha de acesso ao
 servidor segue as mesmas regras (`support_agent/access.py:68`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
 
 Pelo correlation id, que é o id da sessão. Cada tool o coloca em uma
-`ContextVar` (`support_agent/tools.py:62`), o
+`ContextVar` (`support_agent/tools.py:66`), o
 formatador de log lê dali (`support_agent/observability.py:81`) e o
 cliente HTTP manda no cabeçalho `X-Correlation-ID`
-(`support_agent/api_client.py:192`). A API loga com o id recebido
-(`api_mock/main.py:251`). O teste é
+(`support_agent/api_client.py:200`). A API loga com o id recebido
+(`api_mock/main.py:285`). O teste é
 `tests/unit/test_agent.py:247`.
 
 ## 12. Que métricas existem? Por que você não mediu a latência das tools?
@@ -123,7 +123,7 @@ Porque o ADK já mede: `gen_ai.execute_tool.duration`. O projeto só cria o que 
 ADK não enxerga (`support_agent/observability.py:114`): tentativas, erros e
 duração do cliente HTTP, e o resultado de negócio de cada tool. Os atributos
 levam a operação, nunca o id do pedido
-(`support_agent/api_client.py:225`). O teste
+(`support_agent/api_client.py:233`). O teste
 `tests/unit/test_agent.py:259` confere que a
 métrica nativa é mesmo emitida.
 
@@ -140,7 +140,7 @@ também rodou contra um data store real, que é o modo do serviço publicado. O
 data store é criado por um script (`infra/agent_search/index_policies.py:86`).
 O primeiro eval contra a busca real falhou: o modelo buscou uma palavra solta
 e recebeu zero trechos. A correção foi na descrição da tool, que passou a pedir
-a pergunta inteira (`support_agent/tools.py:270`; decisão 37).
+a pergunta inteira (`support_agent/tools.py:294`; decisão 37).
 
 ## 14. Como os evals funcionam? Por que nem todo teste com o modelo real é um eval set?
 
@@ -156,10 +156,10 @@ tudo isso é pulado (`tests/conftest.py:42`).
 ## 15. O que acontece se o Gemini travar ou devolver erro?
 
 Cada chamada ao modelo tem prazo e nova tentativa
-(`support_agent/agent.py:85`); o prazo vem de `MODEL_TIMEOUT_S`
-(`support_agent/config.py:139`). Se ainda assim falhar, um callback
+(`support_agent/agent.py:87`); o prazo vem de `MODEL_TIMEOUT_S`
+(`support_agent/config.py:145`). Se ainda assim falhar, um callback
 devolve uma frase educada ao cliente e registra o erro no log
-(`support_agent/guards.py:110`). Isso entrou depois de um caso
+(`support_agent/guards.py:122`). Isso entrou depois de um caso
 real: durante o desenvolvimento, um modelo sobrecarregado deixou a conversa
 presa por mais de 5 minutos, sem erro nenhum. O teste é
 `tests/unit/test_agent.py:272`.
@@ -177,7 +177,7 @@ tem a senha recebe 401 em qualquer caminho. O teste monta o app real do ADK e
 confere cada rota que ele cria
 (`tests/unit/test_page_routes_only.py:95`).
 E se alguém publicar sem `WEB_UI`? A interface do ADK fica desligada, porque o
-padrão é o fechado (`support_agent/config.py:98`), e com a senha
+padrão é o fechado (`support_agent/config.py:104`), e com a senha
 definida o servidor nem sobe com `WEB_UI=true`
 (`tests/unit/test_config.py:76`).
 
@@ -218,3 +218,17 @@ servidor recusa quem não o traz, antes até da senha
 um nível por IP (`support_agent/limits.py:81`), que só liga quando o
 segredo está configurado (`main.py:64`). O global continua: quem
 troca de IP escapa do limite por visitante, não do saldo.
+
+## 20. Um cliente consegue ver o pedido de outro?
+
+Não. O servidor grava o cliente da conversa no estado da sessão
+(`support_agent/guards.py:77`), e as tools o mandam à API num
+cabeçalho, sem que ele seja argumento de tool
+(`support_agent/tools.py:113`). O modelo
+pode pedir o código que quiser; a API só mostra pedidos do cliente, e o de outro
+responde igual a um inexistente (`api_mock/main.py:247`).
+O visitante não escreve nesse estado porque a trava de corpo barra `state` e
+`state_delta`. Na demonstração o cliente é fixo; em produção viria da identidade
+autenticada. O teste
+`tests/unit/test_agent.py:339` pegou um vazamento
+de verdade: a tool devolvia o `customer_id` do pedido ao modelo.

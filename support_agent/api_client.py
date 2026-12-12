@@ -88,12 +88,17 @@ _ERROR_BY_STATUS: dict[int, type[ApiError]] = {
 }
 
 
+# Quem é o cliente da conversa. Vem do servidor (estado da sessão), nunca do modelo.
+CUSTOMER_ID_HEADER = "X-Customer-Id"
+
+
 class ApiClient:
     def __init__(
         self,
         base_url: str,
         token: str,
         *,
+        customer_id: str | None = None,
         timeout_s: float,
         max_attempts: int,
         base_backoff_s: float = 0.2,
@@ -104,6 +109,7 @@ class ApiClient:
     ):
         self._base_url = base_url
         self._token = token
+        self._customer_id = customer_id
         # Vale para cada etapa (conectar, enviar, ler), não para a chamada inteira.
         # O pior caso total é max_attempts * timeout + a soma das esperas.
         self._timeout = httpx.Timeout(timeout_s)
@@ -188,6 +194,8 @@ class ApiClient:
         span: Span,
     ) -> dict[str, Any]:
         request_headers = {"Authorization": f"Bearer {self._token}"} | (headers or {})
+        if self._customer_id:
+            request_headers[CUSTOMER_ID_HEADER] = self._customer_id
         if correlation_id := current_correlation_id():
             request_headers[CORRELATION_ID_HEADER] = correlation_id
         # Um cliente por chamada: simples e sem estado preso a um event loop.

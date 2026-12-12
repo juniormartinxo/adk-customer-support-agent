@@ -270,6 +270,7 @@ async def test_response_lost_after_write_does_not_duplicate_the_refund():
     api = ApiClient(
         "http://api.teste",
         "token-de-teste",
+        customer_id="CLI-0001",
         timeout_s=2,
         max_attempts=3,
         transport=transport,
@@ -281,3 +282,24 @@ async def test_response_lost_after_write_does_not_duplicate_the_refund():
     assert transport.delivered == 2  # a API recebeu o POST duas vezes
     order = await api.get_order("LBR-1001")
     assert order["refund_id"] == refund["refund_id"] == "RMB-0002"
+
+
+async def test_customer_goes_in_a_header_on_every_call():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("x-customer-id"))
+        return httpx.Response(200, json={"order_id": "LBR-1001", "refund_id": "RMB-9"})
+
+    api = ApiClient(
+        "http://api.teste",
+        "t",
+        customer_id="CLI-0001",
+        timeout_s=2,
+        max_attempts=1,
+        transport=httpx.MockTransport(handler),
+    )
+    await api.get_order("LBR-1001")
+    await api.open_refund("LBR-1001", "atraso", Decimal("1.00"), "k")
+
+    assert seen == ["CLI-0001", "CLI-0001"]

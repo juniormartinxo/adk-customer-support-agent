@@ -498,3 +498,25 @@ endereço dentro do próprio bloco e escapava do limite. O servidor acompanha at
 2000 visitantes; acima disso, os mais antigos saem da conta. O
 limite global continua sendo a defesa do saldo: quem troca de IP passa pelo
 limite por visitante, mas não pelo global.
+
+### 48. O pedido só aparece para o cliente dele
+
+Qualquer visitante consultava qualquer pedido e pedia o reembolso dele. Para um
+agente que executa ações, a checagem de dono no backend é a primeira pergunta.
+Agora cada conversa tem um cliente, gravado pelo servidor no estado da sessão
+(`identify_customer`, um `before_agent_callback` em `support_agent/guards.py`).
+As tools o leem dali e o mandam à API no cabeçalho `X-Customer-Id`; ele não é
+argumento de tool, então o modelo não escolhe nem vê de quem é a conversa, e a
+tool tira o `customer_id` do pedido antes de devolvê-lo. O visitante também não
+escreve nesse estado: é a decisão 41 que torna o estado da sessão confiável.
+Sem cliente no estado, a tool recusa em vez de seguir. A API mock só devolve e
+só reembolsa pedidos do cliente informado; um pedido de outro cliente
+(`LBR-2001`) responde exatamente como um pedido inexistente, para não revelar
+que o código existe.
+**Custo:** na demonstração, todo visitante é o mesmo cliente fictício
+(`CLI-0001`, dono dos pedidos de exemplo). O que se demonstra é o caminho, não a
+identificação: em produção, o cliente viria da identidade autenticada (um
+provedor de identidade na frente do serviço), e a API conferiria um token do
+próprio cliente, e não um cabeçalho que o agente repassa com o token de serviço.
+Um teste pegou um vazamento durante a implementação: a API devolvia o
+`customer_id` dentro do pedido, e a tool o entregava ao modelo.

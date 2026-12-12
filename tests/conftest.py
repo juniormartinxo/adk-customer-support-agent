@@ -101,10 +101,10 @@ class RunningMockApi:
     def __init__(self, url: str):
         self.url = url
 
-    def order(self, order_id: str) -> dict:
+    def order(self, order_id: str, customer: str = "CLI-0001") -> dict:
         response = httpx.get(
             f"{self.url}/orders/{order_id}",
-            headers={"Authorization": f"Bearer {self.TOKEN}"},
+            headers={"Authorization": f"Bearer {self.TOKEN}", "X-Customer-Id": customer},
             timeout=5,
         )
         return response.json()

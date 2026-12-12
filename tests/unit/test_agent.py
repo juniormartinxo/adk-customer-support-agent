@@ -192,7 +192,7 @@ async def test_unknown_order_becomes_structured_error(api_mock):
 async def test_unexpected_failure_does_not_leak_details_to_the_agent(
     api_mock, monkeypatch, logs_json
 ):
-    def fail():
+    def fail(_tool_context):
         raise RuntimeError("senha do banco: hunter2")
 
     monkeypatch.setattr(tools, "_client", fail)
@@ -306,3 +306,40 @@ async def test_the_limit_is_per_message_not_per_conversation(api_mock):
     await c.say("E agora?")
 
     assert c.agent_text().endswith("Está em trânsito.")
+
+
+# --- dono do pedido ---------------------------------------------------------
+
+
+async def test_order_of_another_customer_is_not_found(api_mock):
+    # O pedido existe, mas é de outro cliente. O modelo pode pedir o código que
+    # quiser: quem decide de quem é a conversa é o servidor, não ele.
+    c, model = conversation(tool_call("get_order", order_id="LBR-2001"), "Não encontrei.")
+
+    await c.say("Qual a situação do pedido LBR-2001?")
+
+    (result,) = c.responses_from("get_order")
+    assert result["status"] == "error"
+    assert result["code"] == "not_found"
+    assert "CLI-0002" not in "\n".join(model.seen)
+
+
+async def test_refund_of_another_customers_order_never_reaches_confirmation(api_mock):
+    c, _ = conversation(
+        tool_call("open_refund", order_id="LBR-2001", reason="atraso"), "Não encontrei."
+    )
+
+    await c.say("Quero o reembolso do pedido LBR-2001.")
+
+    assert c.confirmation_requests() == []
+    assert c.responses_from("open_refund")[-1]["code"] == "not_found"
+    assert api_mock.order("LBR-2001", customer="CLI-0002")["refund_id"] is None
+
+
+async def test_the_model_never_sees_who_the_customer_is(api_mock):
+    c, model = conversation(tool_call("get_order", order_id="LBR-1001"), "Seu pedido chegou.")
+
+    await c.say("Cadê o pedido LBR-1001?")
+
+    assert c.responses_from("get_order")[0]["status"] == "ok"
+    assert "CLI-0001" not in "\n".join(model.seen)

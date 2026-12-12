@@ -16,6 +16,12 @@ POLICIES_DIR = Path(__file__).resolve().parent.parent / "docs" / "politicas"
 # Versão fixa, e não o alias "gemini-flash-latest": o alias muda de modelo sem
 # aviso, e os evals deixariam de ser comparáveis de um dia para o outro.
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+# O cliente de toda conversa da demonstração. Em produção, viria da identidade
+# autenticada de quem conversa; aqui é fixo, e o que se demonstra é o caminho:
+# servidor -> estado da sessão -> tool -> API, sem passar pelo modelo.
+DEMO_CUSTOMER_ID = "CLI-0001"
+# Chave do estado da sessão onde o servidor guarda o cliente.
+CUSTOMER_STATE_KEY = "customer_id"
 # Teto de chamadas ao modelo em uma mensagem (o padrão do ADK é 500). Nos eval
 # sets, cada mensagem usa duas; pedir o reembolso usa três.
 MAX_MODEL_CALLS_PER_MESSAGE = 8

@@ -12,6 +12,7 @@ from google.genai import types
 
 from .config import configured_model, model_timeout_s
 from .guards import (
+    identify_customer,
     limit_model_calls,
     mask_before_model,
     mask_tool_result,
@@ -75,6 +76,7 @@ def create_agent(model: str | BaseLlm) -> Agent:
             open_refund,
             search_policy,
         ],
+        before_agent_callback=identify_customer,
         # O teto primeiro: se ele responde, a chamada ao modelo nem acontece.
         before_model_callback=[limit_model_calls, mask_before_model],
         after_tool_callback=mask_tool_result,

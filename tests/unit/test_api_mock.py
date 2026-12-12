@@ -6,7 +6,9 @@ from fastapi.testclient import TestClient
 from api_mock.main import create_app
 
 TOKEN = "token-de-teste"
-AUTH = {"Authorization": f"Bearer {TOKEN}"}
+# Toda chamada diz de qual cliente é: os pedidos de exemplo são de CLI-0001.
+AUTH = {"Authorization": f"Bearer {TOKEN}", "X-Customer-Id": "CLI-0001"}
+OTHER_CUSTOMER = {"Authorization": f"Bearer {TOKEN}", "X-Customer-Id": "CLI-0002"}
 TODAY = date(2026, 12, 11)
 
 
@@ -199,3 +201,36 @@ def test_api_keeps_a_bounded_number_of_conversations(api, monkeypatch):
 def test_api_does_not_describe_itself_to_strangers(api, path):
     # O endereço da API mock é público. Sem token, só /healthz responde.
     assert api.get(path).status_code == 404
+
+
+# --- dono do pedido ---------------------------------------------------------
+
+
+def test_order_without_customer_is_refused(api):
+    response = api.get("/orders/LBR-1001", headers={"Authorization": f"Bearer {TOKEN}"})
+
+    assert response.status_code == 400
+
+
+def test_order_of_another_customer_looks_like_it_does_not_exist(api):
+    # Mesma resposta de um pedido inexistente: quem tenta não descobre que o
+    # código existe.
+    theirs = api.get("/orders/LBR-2001", headers=AUTH)
+    missing = api.get("/orders/LBR-9999", headers=AUTH)
+
+    assert theirs.status_code == missing.status_code == 404
+    assert theirs.json() == missing.json()
+
+
+def test_each_customer_sees_their_own_orders(api):
+    assert api.get("/orders/LBR-2001", headers=OTHER_CUSTOMER).json()["order_id"] == "LBR-2001"
+    assert api.get("/orders/LBR-1001", headers=OTHER_CUSTOMER).status_code == 404
+
+
+def test_refund_of_another_customers_order_is_refused_and_not_recorded(api):
+    response = api.post(
+        "/refunds", json=refund("LBR-2001", "50.00"), headers=AUTH | {"Idempotency-Key": "k1"}
+    )
+
+    assert response.status_code == 404
+    assert api.get("/orders/LBR-2001", headers=OTHER_CUSTOMER).json()["refund_id"] is None
