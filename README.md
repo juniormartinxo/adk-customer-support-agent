@@ -128,6 +128,11 @@ Feito em 11/12/2026, em Linux (WSL2).
   local passaram, e contra o Agent Search 5 passaram e 1 foi pulado (a busca
   não entregou o documento envenenado). O pedido de outro cliente só tem teste
   com modelo roteirizado.
+- As decisões 48 e 49 publicadas em 12/12/2026 (imagem `bd4c0c6`). Pelo
+  domínio, com o Gemini real: o pedido `LBR-2001`, de outro cliente, voltou
+  como inexistente; o `LBR-1004` continuou respondendo; as três conversas de
+  conferência funcionaram; e as rotas, o corpo e os cabeçalhos seguiram como
+  antes.
 - Os 12 ataques pela conversa (`tests/eval/test_attacks.py`), uma vez, com o
   Gemini real e o índice local: os 12 passaram, e a conferência de saída da
   instrução não precisou barrar nenhuma resposta. Uma rodada não prova que

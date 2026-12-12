@@ -519,7 +519,11 @@ identificação: em produção, o cliente viria da identidade autenticada (um
 provedor de identidade na frente do serviço), e a API conferiria um token do
 próprio cliente, e não um cabeçalho que o agente repassa com o token de serviço.
 Um teste pegou um vazamento durante a implementação: a API devolvia o
-`customer_id` dentro do pedido, e a tool o entregava ao modelo.
+`customer_id` dentro do pedido, e a tool o entregava ao modelo. A conferência
+em produção mostrou outro caminho, este aceitável: o evento em que o servidor
+grava o cliente no estado (`state_delta`) volta ao navegador na resposta do
+`/run`, então o visitante vê o código do próprio cliente. O modelo não o vê, e
+ninguém vê o de outro.
 
 ### 49. Canário na instrução, conferência na saída e ataques como regressão
 
