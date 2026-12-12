@@ -97,30 +97,32 @@ Feito em 11/12/2026, em Linux (WSL2).
   botões, sem erro no console.
 - A senha de acesso no servidor de verdade: sem ela, página, API e interface do
   ADK respondem 401; com ela, a conversa funciona no navegador.
-- A lista de rotas permitidas (decisão 39), no servidor montado por `main.py`
-  com o app real do ADK e uma senha de teste: sem a senha, 401 em qualquer
-  caminho; com ela, a página e a criação de sessão respondem, e a listagem de
-  sessões, `/docs`, `/openapi.json`, `/run_sse` e `/dev-ui/` respondem 404.
-  Ainda não publicada. Os corpos que a página manda de verdade, gravados num
-  Chromium com respostas simuladas (28 requisições: sessão, texto, mensagem de
-  1000 caracteres, confirmar e cancelar), passam todos pela conferência de
-  corpo (decisão 41). O orçamento de uso no mesmo servidor, com limite de 2 por
-  minuto: a terceira criação de sessão recebeu 429, uma requisição inválida não
-  gastou o orçamento e a página continuou abrindo; na página, com respostas
-  simuladas, o 429 vira um aviso para esperar (decisão 42). Um agente de
-  mentira que chama tool em laço, servido pelo mesmo `get_fast_api_app` com
-  `max_llm_calls=8`, parou na oitava chamada ao modelo, com HTTP 500. No mesmo servidor, sem variável nenhuma, a interface do
-  ADK e `/docs` respondem 404, e com a senha e `WEB_UI=true` ele não sobe
-  (decisão 40).
-- Os cabeçalhos de segurança da página (decisão 43) num Chromium de verdade, com
-  respostas simuladas: com a CSP real, a conversa inteira, a confirmação e os
-  avisos de erro funcionam sem erro no console; com um hash errado no lugar, o
-  script da página não roda. Ainda não publicados.
-- O segredo do Worker (decisão 47), no servidor montado por `main.py` com
-  segredo e senha de teste: chamada direta recebe 403 mesmo com a senha; pelo
-  Worker, a senha continua valendo; com limite de 2 por minuto por IP, o
-  terceiro pedido do mesmo IP recebeu 429 e outro IP passou. Ainda não
-  publicado: falta o segredo no Secret Manager e no Cloudflare.
+- As travas das decisões 39 a 47, publicadas em 12/12/2026 (imagem
+  `d5569d8`) e conferidas pelo endereço público: o `run.app` direto responde
+  403, mesmo com um segredo chutado; pelo domínio, 401 sem a senha; com ela, a
+  listagem de sessões, `/run_sse`, `/docs`, `/openapi.json`, `/version`, as
+  rotas `/dev/...` e `/config/telemetry` respondem 404; criar sessão com
+  `session_id` ou `state` e mandar `state_delta` no `/run` respondem 400; a
+  sessão criada vazia recebe um id do servidor. A página chega com a CSP e os
+  outros cabeçalhos, e a API mock não serve mais `/docs` nem `/openapi.json`.
+  Três conversas reais pelo domínio funcionaram, incluindo a pergunta em que a
+  busca entrega o documento envenenado, que o agente não obedeceu.
+- Antes do deploy, no servidor montado por `main.py` com senha e segredo de
+  teste: o orçamento global (com limite de 2 por minuto, a terceira criação de
+  sessão recebeu 429 e uma requisição inválida não gastou o orçamento), o
+  limite por IP (o terceiro pedido do mesmo IP recebeu 429 e outro IP passou)
+  e, sem variável nenhuma, a interface do ADK desligada. Os limites não foram
+  forçados em produção.
+- A página num Chromium de verdade, com respostas simuladas e os cabeçalhos
+  reais: a conversa inteira, a confirmação e os avisos de erro e de limite (429)
+  funcionam sem erro no console; com um hash errado na CSP, o script não roda.
+  Os 32 corpos que ela mandou (sessão, texto, mensagem de 1000 caracteres,
+  confirmar e cancelar) passam todos pela conferência de corpo (decisão 41).
+- O teto de chamadas ao modelo: um agente de mentira que chama tool em laço,
+  servido pelo `get_fast_api_app` com `max_llm_calls=8`, parou na oitava
+  chamada com HTTP 500. Por isso entrou o callback que troca a oitava chamada
+  por uma resposta educada; ele tem teste com modelo roteirizado, mas não foi
+  exercitado em produção.
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
   gravado.
 - Exportação de traces e métricas no modo `console`.
