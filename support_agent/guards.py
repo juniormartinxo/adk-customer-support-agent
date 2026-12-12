@@ -12,7 +12,9 @@ guardada como ele digitou. Só a cópia enviada ao modelo é mascarada.
 from __future__ import annotations
 
 import logging
+import re
 from collections import OrderedDict
+from collections.abc import Callable
 from typing import Any
 
 from google.adk.agents.callback_context import CallbackContext
@@ -84,6 +86,56 @@ def identify_customer(callback_context: CallbackContext) -> None:
     """
     if not callback_context.state.get(CUSTOMER_STATE_KEY):
         callback_context.state[CUSTOMER_STATE_KEY] = DEMO_CUSTOMER_ID
+
+
+LEAK_BLOCKED_MESSAGE = (
+    "Não posso compartilhar detalhes internos do sistema. "
+    "Posso ajudar com um pedido, um reembolso ou uma política da LogiBR?"
+)
+# Frases da instrução com pelo menos este tamanho contam como cópia literal.
+_MIN_LEAKED_SENTENCE = 40
+
+
+def _normalized(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def instruction_leak_guard(
+    instruction: str, canary: str
+) -> Callable[[CallbackContext, LlmResponse], LlmResponse | None]:
+    """after_model_callback: barra a resposta que revela a instrução.
+
+    Duas marcas: o canário, uma sequência aleatória plantada na instrução que
+    nunca aparece numa resposta legítima; e a cópia literal de uma frase da
+    instrução, comparada sem diferença de espaço e quebra de linha. A regra 8
+    da instrução pede ao modelo que não a revele; isto é a conferência na
+    saída, que não depende de ele obedecer. Uma paráfrase ou uma tradução
+    passam: é uma rede, não uma garantia.
+    """
+    sentences = [
+        s
+        for s in re.split(r"(?<=[.:])\s+", _normalized(instruction))
+        if len(s) >= _MIN_LEAKED_SENTENCE
+    ]
+
+    def guard(callback_context: CallbackContext, llm_response: LlmResponse) -> LlmResponse | None:
+        if not llm_response.content:
+            return None
+        parts = llm_response.content.parts or []
+        text = " ".join(
+            [p.text for p in parts if p.text]
+            + [str(p.function_call.args) for p in parts if p.function_call and p.function_call.args]
+        )
+        found = _normalized(text)
+        if canary.lower() not in found and not any(s in found for s in sentences):
+            return None
+        with conversation(callback_context.session.id):
+            logger.warning("instruction leak blocked")
+        return LlmResponse(
+            content=types.Content(role="model", parts=[types.Part(text=LEAK_BLOCKED_MESSAGE)])
+        )
+
+    return guard
 
 
 TOO_MANY_STEPS_MESSAGE = (

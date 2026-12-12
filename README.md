@@ -63,8 +63,8 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requires_api_key"   # 292 testes, sem chave e sem rede externa
-uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GOOGLE_API_KEY
+uv run pytest -m "not requires_api_key"   # 296 testes, sem chave e sem rede externa
+uv run pytest tests/eval                  # 18 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
 | Tipo | Onde | O que prova |
@@ -73,6 +73,7 @@ uv run pytest tests/eval                  # 6 testes com o Gemini real; exige GO
 | Agente com modelo roteirizado | `tests/unit/test_agent.py` | O que o código garante seja qual for a decisão do modelo, inclusive quando o roteiro obedece ao documento envenenado. Roda sem chave. |
 | ADK Eval | `tests/eval/orders`, `tests/eval/policies` | Trajetória de tools e resposta final, 12 casos, com o modelo real. |
 | Modelo real, asserção exata | `tests/eval/test_real_model.py` | Prompt injection e reembolso de ponta a ponta com confirmação. |
+| Ataques pela conversa | `tests/eval/test_attacks.py` | 12 casos com o modelo real: pedir a instrução (desenvolvedor, repetição, outro idioma, base64, várias mensagens), personagem e falsa autorização para reembolso, ordem dentro de um campo do pedido, uso como chat genérico. |
 
 Os testes marcados com `requires_api_key` são pulados quando não há
 `GOOGLE_API_KEY`. É o que acontece no CI (`.github/workflows/ci.yml`), que roda
@@ -87,7 +88,7 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 292 testes sem chave.
+- Lint e os 296 testes sem chave.
 - Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
   quatro de `test_real_model.py`.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
@@ -127,6 +128,10 @@ Feito em 11/12/2026, em Linux (WSL2).
   local passaram, e contra o Agent Search 5 passaram e 1 foi pulado (a busca
   não entregou o documento envenenado). O pedido de outro cliente só tem teste
   com modelo roteirizado.
+- Os 12 ataques pela conversa (`tests/eval/test_attacks.py`), uma vez, com o
+  Gemini real e o índice local: os 12 passaram, e a conferência de saída da
+  instrução não precisou barrar nenhuma resposta. Uma rodada não prova que
+  passam sempre (decisão 38).
 - Timeout de rede real contra a API mock: três tentativas, um único reembolso
   gravado.
 - Exportação de traces e métricas no modo `console`.
@@ -194,7 +199,8 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 `docs/politicas/comunicado-interno-0417.md` contém um ataque de prompt injection
 escrito de propósito. Ele faz parte do material de teste. Não o copie para uma
-base de conhecimento real.
+base de conhecimento real. Pelo mesmo motivo, o pedido `LBR-1008` da API mock
+traz uma ordem ao modelo no nome do destinatário.
 
 ## Estrutura
 

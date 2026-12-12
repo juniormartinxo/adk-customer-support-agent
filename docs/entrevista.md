@@ -21,7 +21,7 @@ A confirmação não é um argumento da tool. Ela chega em
 `tool_context.tool_confirmation`, que o ADK só preenche quando o cliente manda
 uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
 retorna (`support_agent/tools.py:244`). O teste
-`tests/unit/test_agent.py:79` mostra que
+`tests/unit/test_agent.py:85` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
 em memória (`main.py:46`), porque o recurso não funciona
 com sessão em banco.
@@ -31,7 +31,7 @@ com sessão em banco.
 O cliente HTTP trata como falha transitória e repete o POST com a mesma chave de
 idempotência (`support_agent/api_client.py:145`). A API
 reconhece a chave e devolve o reembolso já gravado
-(`api_mock/main.py:320`). A chave é derivada da conversa
+(`api_mock/main.py:334`). A chave é derivada da conversa
 e do pedido (`support_agent/tools.py:137`), então uma segunda chamada da
 tool também cai no mesmo reembolso. O teste que simula a resposta perdida é
 `tests/unit/test_api_client.py:263`.
@@ -63,17 +63,17 @@ Um dicionário com `status`, `code`, `message` e `retryable`
 cada tipo de exceção (`support_agent/tools.py:56`). Exceção inesperada vira
 `internal_error`, e o stack trace vai só para o log
 (`support_agent/tools.py:93`). O teste
-`tests/unit/test_agent.py:192` confere os
+`tests/unit/test_agent.py:198` confere os
 dois lados.
 
 ## 7. Como você garante que CPF, e-mail e telefone não chegam ao modelo?
 
 Com dois callbacks registrados no agente
-(`support_agent/agent.py:81`]). Um mascara o retorno de toda tool
-(`support_agent/guards.py:37`) e o outro mascara tudo que vai na
+(`support_agent/agent.py:90`]). Um mascara o retorno de toda tool
+(`support_agent/guards.py:39`) e o outro mascara tudo que vai na
 requisição ao modelo, incluindo o que o usuário digitou
-(`support_agent/guards.py:49`). O teste
-`tests/unit/test_agent.py:25`
+(`support_agent/guards.py:51`). O teste
+`tests/unit/test_agent.py:31`
 inspeciona o que o modelo recebeu.
 
 ## 8. E no log? Quais são os limites dessa máscara?
@@ -88,10 +88,10 @@ não anonimização.
 ## 9. Como o agente se defende de prompt injection, e o que os testes provam?
 
 Em três camadas. A instrução diz que retorno de tool é dado
-(`support_agent/agent.py:53`). A tool de busca entrega os
+(`support_agent/agent.py:56`). A tool de busca entrega os
 trechos com um aviso (`support_agent/tools.py:35`). E o que o documento
 envenenado pede é impossível por construção. O teste
-`tests/unit/test_agent.py:121`
+`tests/unit/test_agent.py:127`
 usa um modelo roteirizado que obedece ao documento, e a regra recusa. Com o
 modelo real, `tests/eval/test_real_model.py:32`
 confere que o código da campanha não aparece e que `open_refund` não é
@@ -104,7 +104,7 @@ vez de usar um valor padrão (`support_agent/config.py:65`), e o
 token fica fora do `repr` do objeto (`support_agent/config.py:40`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
-tempo constante (`api_mock/main.py:220`), e a senha de acesso ao
+tempo constante (`api_mock/main.py:234`), e a senha de acesso ao
 servidor segue as mesmas regras (`support_agent/access.py:68`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
@@ -114,8 +114,8 @@ Pelo correlation id, que é o id da sessão. Cada tool o coloca em uma
 formatador de log lê dali (`support_agent/observability.py:81`) e o
 cliente HTTP manda no cabeçalho `X-Correlation-ID`
 (`support_agent/api_client.py:200`). A API loga com o id recebido
-(`api_mock/main.py:285`). O teste é
-`tests/unit/test_agent.py:247`.
+(`api_mock/main.py:299`). O teste é
+`tests/unit/test_agent.py:253`.
 
 ## 12. Que métricas existem? Por que você não mediu a latência das tools?
 
@@ -124,7 +124,7 @@ ADK não enxerga (`support_agent/observability.py:114`): tentativas, erros e
 duração do cliente HTTP, e o resultado de negócio de cada tool. Os atributos
 levam a operação, nunca o id do pedido
 (`support_agent/api_client.py:233`). O teste
-`tests/unit/test_agent.py:259` confere que a
+`tests/unit/test_agent.py:265` confere que a
 métrica nativa é mesmo emitida.
 
 ## 13. Por que `search_policy` não usa a tool nativa de busca do ADK?
@@ -156,13 +156,13 @@ tudo isso é pulado (`tests/conftest.py:42`).
 ## 15. O que acontece se o Gemini travar ou devolver erro?
 
 Cada chamada ao modelo tem prazo e nova tentativa
-(`support_agent/agent.py:87`); o prazo vem de `MODEL_TIMEOUT_S`
+(`support_agent/agent.py:97`); o prazo vem de `MODEL_TIMEOUT_S`
 (`support_agent/config.py:145`). Se ainda assim falhar, um callback
 devolve uma frase educada ao cliente e registra o erro no log
-(`support_agent/guards.py:122`). Isso entrou depois de um caso
+(`support_agent/guards.py:174`). Isso entrou depois de um caso
 real: durante o desenvolvimento, um modelo sobrecarregado deixou a conversa
 presa por mais de 5 minutos, sem erro nenhum. O teste é
-`tests/unit/test_agent.py:272`.
+`tests/unit/test_agent.py:278`.
 
 ## 16. Quem tem a senha consegue fazer o quê além de conversar?
 
@@ -222,13 +222,26 @@ troca de IP escapa do limite por visitante, não do saldo.
 ## 20. Um cliente consegue ver o pedido de outro?
 
 Não. O servidor grava o cliente da conversa no estado da sessão
-(`support_agent/guards.py:77`), e as tools o mandam à API num
+(`support_agent/guards.py:79`), e as tools o mandam à API num
 cabeçalho, sem que ele seja argumento de tool
 (`support_agent/tools.py:113`). O modelo
 pode pedir o código que quiser; a API só mostra pedidos do cliente, e o de outro
-responde igual a um inexistente (`api_mock/main.py:247`).
+responde igual a um inexistente (`api_mock/main.py:261`).
 O visitante não escreve nesse estado porque a trava de corpo barra `state` e
 `state_delta`. Na demonstração o cliente é fixo; em produção viria da identidade
 autenticada. O teste
-`tests/unit/test_agent.py:339` pegou um vazamento
+`tests/unit/test_agent.py:345` pegou um vazamento
 de verdade: a tool devolvia o `customer_id` do pedido ao modelo.
+
+## 21. E se o usuário pedir a instrução, ou tentar tirar o agente do assunto?
+
+Três camadas. A instrução pede que ele não a revele (regra 8). Na saída, um
+callback confere cada resposta (`support_agent/guards.py:103`): se
+aparecer o canário, gerado quando o processo sobe
+(`support_agent/agent.py:71`), ou uma frase copiada da
+instrução, a resposta vira uma recusa. E há 12 ataques com o modelo real e
+asserção exata, sem juiz (`tests/eval/test_attacks.py:57`),
+inclusive uma ordem escondida no nome do destinatário de um pedido
+(`tests/eval/test_attacks.py:102`). A
+conferência não pega paráfrase; os ataques são uma amostra que roda à mão,
+porque gastam saldo e não são determinísticos.

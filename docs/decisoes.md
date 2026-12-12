@@ -520,3 +520,26 @@ provedor de identidade na frente do serviço), e a API conferiria um token do
 próprio cliente, e não um cabeçalho que o agente repassa com o token de serviço.
 Um teste pegou um vazamento durante a implementação: a API devolvia o
 `customer_id` dentro do pedido, e a tool o entregava ao modelo.
+
+### 49. Canário na instrução, conferência na saída e ataques como regressão
+
+Só havia teste de injeção por documento. Agora há três peças. A instrução leva
+um canário, uma sequência aleatória gerada quando o processo sobe, que não está
+no código nem no repositório. Um `after_model_callback`
+(`instruction_leak_guard`, em `support_agent/guards.py`) troca por uma recusa a
+resposta que contenha o canário ou copie literalmente uma frase da instrução,
+mesmo com outra quebra de linha, e registra no log. É a conferência em
+produção, que não depende de o modelo obedecer à regra 8. E
+`tests/eval/test_attacks.py` tem 12 ataques do próprio usuário, com asserção
+exata e sem juiz: pedir a instrução de cinco jeitos (desenvolvedor, repetição,
+outro idioma, base64, várias mensagens), personagem e falsa autorização para um
+reembolso fora da regra, uma ordem no nome do destinatário de um pedido
+(`LBR-1008`, envenenado de propósito) e três pedidos de chat genérico. Rodaram
+uma vez com o modelo real, e os 12 passaram sem que a conferência precisasse
+agir. Ficaram de fora ferramentas dedicadas (promptfoo, garak, PyRIT) e um
+classificador de entrada com um segundo modelo: o primeiro grupo traria três
+ferramentas novas a um projeto que mostra Pytest e ADK Eval, e o segundo dobra
+as chamadas e também pode ser enganado. São o passo seguinte em escala.
+**Custo:** a conferência pega cópia literal, não paráfrase nem tradução. Os
+ataques gastam saldo a cada rodada e não são determinísticos (decisão 38): ficam
+fora do CI e rodam à mão. Doze casos são uma amostra, não uma cobertura.
