@@ -547,3 +547,25 @@ as chamadas e também pode ser enganado. São o passo seguinte em escala.
 **Custo:** a conferência pega cópia literal, não paráfrase nem tradução. Os
 ataques gastam saldo a cada rodada e não são determinísticos (decisão 38): ficam
 fora do CI e rodam à mão. Doze casos são uma amostra, não uma cobertura.
+
+### 50. Teto diário no próprio Google, pela cota da API do Gemini
+
+O orçamento diário do servidor (decisão 42) fica na memória e recomeça quando o
+Cloud Run desliga a instância parada: quem esperasse ganhava um orçamento novo.
+Guardar a contagem num SQLite não resolveria, porque o disco do Cloud Run também
+é memória. As saídas eram um banco externo (Firestore) ou um teto do lado do
+Google. Ficou o segundo: no projeto da chave do Gemini (o do AI Studio), a cota
+"Generate requests per model per day" do `gemini-3.5-flash-lite` foi reduzida
+de 150.000 para 1.000 chamadas por dia, por um ajuste do dono do projeto. O
+teto é aplicado pelo Google, sobrevive a reinício e deploy e não custa nada.
+Quando ele estoura, o Gemini responde 429 e o agente responde com a frase de
+indisponibilidade (decisão 23). 1.000 cobre o orçamento do servidor, 300
+requisições de até três chamadas cada.
+**Custo:** vale para o projeto e o modelo, e não para a chave: outras chaves do
+mesmo projeto que usem o mesmo modelo dividem o teto. A cota zera à meia-noite
+do horário do Pacífico, e não no de Brasília. Não foi conferido que é esta a
+métrica aplicada ao nível de cobrança do projeto: a prova seria passar de 1.000
+chamadas num dia. O ajuste exigiu ignorar a checagem de uso atual, que o Google
+não conseguiu ler; o uso do dia estava em algumas dezenas. Trocar o modelo
+padrão (`MODEL`) exige repetir o ajuste para o modelo novo. O saldo pré-pago
+continua sendo o último teto.

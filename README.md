@@ -198,7 +198,10 @@ Feito em 11/12/2026, em Linux (WSL2).
   minuto, 300 por dia) e o de cada IP (10 e 60), este só quando o servidor
   aceita apenas o Worker (decisão 47). Quem trocar de IP ainda pode esgotar o
   orçamento global e bloquear a demonstração para todos até a janela andar:
-  troca a disponibilidade pelo saldo do modelo (decisão 42).
+  troca a disponibilidade pelo saldo do modelo (decisão 42). A contagem diária
+  do servidor recomeça quando a instância reinicia; o teto diário durável fica no
+  Google, numa cota de 1.000 chamadas por dia ao modelo no projeto da chave
+  (decisão 50), que não foi testada até estourar.
 
 ## Aviso: há um documento envenenado no repositório
 

@@ -249,6 +249,23 @@ do navegador chega intacto, e a conversa completa funciona com ela.
 - **Para desfazer:** `npx wrangler delete` na mesma pasta apaga o Worker e o
   registro do subdomínio.
 
+### Teto diário de chamadas ao Gemini
+
+O orçamento diário do servidor fica na memória e recomeça quando a instância
+reinicia. O teto que sobrevive a isso é uma cota do Google no projeto da chave
+do Gemini (o do AI Studio, `gen-lang-client-…`): "Generate requests per model
+per day" do `gemini-3.5-flash-lite`, ajustada para 1.000 por dia (decisão 50).
+Vale para todas as chaves desse projeto que usem o modelo. Para ver, mudar ou
+desfazer: console do Google Cloud, no projeto da chave, IAM e administrador →
+Cotas, filtro pelo nome da cota e pela dimensão `model`. Pela API, o ajuste é
+um `consumerOverride` do Service Usage (v1beta1) no limite
+`generativelanguage.googleapis.com/generate_requests_per_model_per_day`, com
+`dimensions: {"model": "gemini-3.5-flash-lite"}`; apagá-lo (DELETE no nome do
+override) volta ao padrão de 150.000. A criação exigiu
+`forceOnly=LIMIT_DECREASE_BELOW_USAGE&forceOnly=LIMIT_DECREASE_PERCENTAGE_TOO_HIGH`,
+porque o Google não conseguiu ler o uso atual. Ao trocar `MODEL`, repita o
+ajuste para o modelo novo.
+
 ### Limite de gastos
 
 O orçamento comum do Google Cloud só avisa. O que pausa o serviço é o orçamento
