@@ -3,6 +3,7 @@ name = "lia-atendente-logibr"
 version = "0.1.0"
 description = "Agente de atendimento da transportadora fictícia LogiBR, feito com Google ADK."
 readme = "README.md"
+license = "PolyForm-Noncommercial-1.0.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi==0.167.0",

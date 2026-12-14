@@ -281,3 +281,12 @@ Dockerfile, docker-compose.yml
   métricas, o que fazer quando algo quebra e o deploy no Cloud Run.
 - [docs/entrevista.md](docs/entrevista.md): 22 perguntas sobre este código, com
   arquivo e linha.
+
+## Licença
+
+Copyright (c) 2026 Junior Martins. O código está sob a
+[PolyForm Noncommercial 1.0.0](LICENSE.md): pode ser lido, estudado, rodado e
+modificado para fins pessoais, de estudo, de pesquisa ou por organizações sem
+fins lucrativos. Uso comercial precisa de autorização do autor. Quem distribuir
+uma cópia, inteira ou em parte, precisa manter a licença e a linha
+`Required Notice` do topo do `LICENSE.md`.
