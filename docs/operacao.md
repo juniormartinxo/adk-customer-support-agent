@@ -34,12 +34,15 @@ uv run python main.py         # terminal 2, porta 8080
 | `API_TIMEOUT_S` | `5` | Timeout de cada etapa da chamada HTTP. |
 | `API_MAX_ATTEMPTS` | `3` | Total de tentativas por chamada à API. |
 | `POLICIES_BACKEND` | `local` | `local` ou `vertex`. |
+| `POLICIES_DIR` | `docs/politicas` | Pasta dos documentos do índice local. |
 | `VERTEX_SEARCH_DATASTORE` | sem padrão | Data store do Agent Search, quando o backend é `vertex`. O script de indexação imprime o valor. |
 | `LOG_LEVEL` | `INFO` | Nível do log. |
 | `OTEL_DESTINATION` | `none` | `console`, `otlp`, `gcp` ou `none`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | sem padrão | Coletor, quando o destino é `otlp`. |
 | `OTEL_TRACES_SAMPLER` | padrão do SDK | `always_on` grava o trace de toda requisição. Necessário no Cloud Run para ver as conversas. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
+| `OTEL_RESOURCE_ATTRIBUTES` | padrão do SDK | Fora do Google Cloud, com destino `gcp`: `cloud.region=<região>`, sem a qual o Cloud Monitoring recusa as métricas. No Cloud Run, a região é detectada. |
+| `GOOGLE_CLOUD_PROJECT` | sem padrão | Id do projeto. Com ele, cada linha de log leva o campo `logging.googleapis.com/trace`, que liga o log ao trace no Cloud Logging. O projeto da exportação de telemetria vem da credencial, não desta variável. |
 | `ACCESS_PASSWORD` | vazia | Senha digitada na página de entrada (`GET /` sem sessão, `POST /login`). Certa, o servidor grava um cookie assinado de 4 horas, cuja chave é derivada desta senha: trocá-la encerra todas as sessões de acesso. Sem sessão, a API responde 401. Vazia: sem página de entrada, e a conversa abre direto (só na própria máquina). Segredo (decisão 51). |
 | `WEB_UI` | `false` | `true` liga a interface do ADK (`/dev-ui/`) e todas as rotas da API, para uso na própria máquina; o `.env.example` traz `true`. Com `false`, só as rotas que a página usa respondem, e as outras dão 404 (decisão 39). O servidor recusa subir com `true` e `ACCESS_PASSWORD` definida (decisão 40). |
 | `API_REQUESTS_PER_MINUTE`, `API_REQUESTS_PER_DAY` | `20`, `300` | Orçamento de requisições à API (criação de sessão e mensagens), do servidor inteiro. Passou, 429 até a janela andar (decisão 42). Só com `WEB_UI=false`. |
@@ -47,6 +50,7 @@ uv run python main.py         # terminal 2, porta 8080
 | `PROXY_SECRET` | vazia | Segredo que o Worker do Cloudflare manda em `X-Proxy-Secret`. Definida, o servidor responde 403 a quem não o traz, isto é, a quem chama o `run.app` direto (decisão 47). Segredo. |
 | `MAX_MODEL_CALLS_PER_MESSAGE` | `8` | Teto de chamadas ao modelo em uma mensagem. O padrão do ADK é 500. |
 | `HOST`, `PORT` | `127.0.0.1`, `8080` | Onde o servidor escuta. |
+| `EVAL_POLICIES_BACKEND` | vazia | Só nos testes com o modelo real: `vertex` roda os testes contra o Agent Search, em vez do índice local (ver "Agent Search para a busca de políticas"). |
 
 ## Simular falhas da API
 
@@ -89,7 +93,19 @@ Mensagens que importam:
 | `transient API failure, retrying` | agente | O cliente HTTP vai tentar de novo. |
 | `model call failed` | agente | Timeout, 503 ou cota do Gemini. |
 | `unexpected tool failure` | agente | Erro não previsto; o stack trace está no campo `exception`. |
+| `policy search failed` | agente | A busca de políticas falhou; a tool devolveu `search_unavailable`. |
+| `malformed order from the API` | agente | A API devolveu um pedido que não passa na validação (por exemplo, valor como número em vez de texto). |
+| `conversation without an identified customer` | agente | A tool não achou o cliente no estado da sessão e recusou (decisão 48). Não deveria acontecer: o servidor grava o cliente antes de a conversa começar. |
+| `model call limit reached` | agente | Uma mensagem chegou ao teto de `MAX_MODEL_CALLS_PER_MESSAGE`; o cliente recebeu uma resposta educada no lugar da oitava chamada. Sinal de modelo em laço. |
+| `instruction leak blocked` | agente | Uma resposta continha o canário ou copiava uma frase da instrução e foi trocada por uma recusa (decisão 49). Sinal de tentativa de extrair a instrução. |
+| `page opened` | agente | Alguém abriu a página de conversa, com IP, país e navegador. |
+| `login failed`, `login succeeded` | agente | Tentativa de entrada, com IP, país e navegador, nunca com o que foi digitado. |
 | `request served` | API mock | Método, caminho, status e duração. |
+
+As travas do servidor não gravam linha própria. O 403 de quem não veio pelo
+Worker, o 401 sem sessão, o 404 das rotas fechadas, o 400 e o 413 do corpo e o
+429 do orçamento só aparecem no registro de requisições do Cloud Run (a última
+consulta de "Ver quem acessou").
 
 Para seguir uma conversa:
 `docker compose logs | grep <id da sessão>`.
@@ -121,6 +137,11 @@ coletor em `OTEL_EXPORTER_OTLP_ENDPOINT`. Com `gcp`, para o Cloud Trace.
 | Tool devolve `search_unavailable` | Agent Search sem credencial, sem o extra `gcp` ou fora do ar. | Ver `policy search failed` no log. |
 | A conversa "esqueceu" tudo | O processo reiniciou; a sessão é em memória. | Esperado. Ver a decisão 5. |
 | A confirmação não aparece | O canal não trata `adk_request_confirmation`. | Usar a página de conversa ou responder pela API, como em `tests/helpers.py`. |
+| Tudo responde 403 "Acesse a demonstração pelo endereço dela." | O acesso foi pelo `run.app` direto, ou o `PROXY_SECRET` do servidor e o do Worker são diferentes. | Entrar pelo domínio. Se o domínio também dá 403, gravar o mesmo valor nos dois (ver "Trocar os segredos"). |
+| A página avisa que o limite de uso foi atingido (429) | Orçamento global ou por IP esgotado (decisões 42 e 47). Tentativas de entrada também contam. | Esperar a janela andar; o cabeçalho `Retry-After` traz o tamanho da menor janela cheia (60 s ou um dia), não o tempo que falta. O registro de requisições do Cloud Run mostra quantos 429 e de onde. Para mudar o orçamento, `API_REQUESTS_PER_*`. |
+| A senha certa volta para a página de entrada | O navegador não gravou o cookie `__Host-lia_access`, que é `Secure`: o endereço é HTTP e não é `127.0.0.1` (um IP da rede local, por exemplo). | Abrir por HTTPS ou por `http://127.0.0.1`. |
+| A página de entrada aparece de novo antes das 4 horas | O visitante chegou por um link de outro site, e o cookie `SameSite=Strict` não foi mandado; ou a senha foi trocada. | Esperado nos dois casos: digitar a senha. |
+| "Sua sessão expirou" no meio da conversa | Passaram 4 horas desde a entrada, ou a senha foi trocada. | Entrar de novo. A mensagem que estava sendo escrita se perde. |
 
 ## Deploy no Cloud Run
 
@@ -249,6 +270,49 @@ completa funciona depois de entrar.
   `Cache-Control: no-transform`, e o script deixou de ser injetado.
 - **Para desfazer:** `npx wrangler delete` na mesma pasta apaga o Worker e o
   registro do subdomínio.
+
+### Trocar os segredos
+
+Escrito e não executado. Os quatro segredos entram no serviço como variável de
+ambiente, com a versão `latest`, e o Cloud Run lê a variável quando a instância
+sobe: uma versão nova no Secret Manager não muda a instância que já está de
+pé. Depois de gravar a versão nova, publique uma revisão nova, que sobe outra
+instância. Como as sessões ficam em memória, as conversas abertas se perdem.
+
+```bash
+# Força uma revisão nova sem mudar a imagem nem a configuração.
+nova_revisao() { gcloud run services update "$1" --region $REGIAO \
+  --update-env-vars SECRETS_ROTATED_AT=$(date +%s); }
+
+# Senha de acesso. Encerra todas as sessões de acesso: a chave do cookie vem
+# dela (decisão 51). Passe a senha nova a quem vai ver.
+python3 -c 'import secrets; print(secrets.token_urlsafe(15), end="")' |
+  gcloud secrets versions add ACCESS_PASSWORD --data-file=-
+nova_revisao atendimento
+
+# Segredo do Worker. O servidor aceita um valor só: entre os dois passos, o
+# domínio responde 403. Faça um logo depois do outro.
+openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add PROXY_SECRET --data-file=-
+gcloud secrets versions access latest --secret=PROXY_SECRET |
+  (cd infra/cloudflare && npx wrangler secret put PROXY_SECRET)
+nova_revisao atendimento
+
+# Token da API mock: os dois serviços leem o mesmo segredo. Entre as duas
+# revisões, as tools devolvem `unauthorized`.
+openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add API_TOKEN --data-file=-
+nova_revisao logibr-api-mock
+nova_revisao atendimento
+
+# Chave do Gemini: crie a nova no AI Studio, grave-a sem passar pela linha de
+# comando (apague o arquivo depois) e apague a antiga no AI Studio depois da
+# revisão nova.
+gcloud secrets versions add GOOGLE_API_KEY --data-file=<arquivo com a chave>
+nova_revisao atendimento
+```
+
+Depois, desative a versão antiga de cada segredo:
+`gcloud secrets versions disable <número> --secret=<nome>`
+(`gcloud secrets versions list <nome>` mostra os números).
 
 ### Teto diário de chamadas ao Gemini
 
@@ -427,5 +491,7 @@ Agent Search → Armazenamentos de dados, no console, ou junto com o projeto.
   só), sem histórico e sem resposta em tempo real (o texto chega inteiro, de
   uma vez).
 - A interface do ADK é de desenvolvimento e só existe em inglês.
-- Sem limite de requisições por usuário: quem alcança o serviço gasta a cota da
-  chave do Gemini.
+- Sem conta de usuário, o limite de uso é por IP e global (decisões 42 e 47):
+  quem troca de IP ainda esgota o orçamento global e derruba a demonstração até
+  a janela andar, e cada tentativa de entrada também conta, mesmo sem a senha
+  (decisão 51). O teto diário durável é a cota do Gemini (decisão 50).

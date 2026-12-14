@@ -278,6 +278,10 @@ poucas linhas repete a requisição para o endereço `run.app`
 tráfego (incluindo o cabeçalho com a senha), e o Cloud Run deixa de ver o IP do
 visitante. O Worker repassa o IP em um cabeçalho, que o servidor registra sem
 poder conferir, porque o endereço `run.app` continua acessível direto.
+Desde a decisão 47, o `run.app` só atende quem traz o segredo do Worker, e o IP
+registrado passou a ser confiável. Desde a decisão 51, o que passa pelo Worker
+é a senha digitada no formulário de entrada e o cookie da sessão de acesso, e
+não mais o cabeçalho do HTTP Basic.
 
 ### 34. Dados da API mock separados por conversa, só na demonstração
 
@@ -362,6 +366,8 @@ confere cada rota que ele cria.
 qualquer `user_id` e `session_id`: quem souber o id de sessão de outro
 visitante pode escrever nela. O id é um UUID aleatório criado pelo servidor
 (decisão 41) e, sem as rotas de listagem, não há como descobri-lo pela API.
+Desde a decisão 51, a lista tem também `GET` e `POST /login`, da página de
+entrada, e sem sessão a raiz mostra essa página em vez de responder 401.
 
 ### 40. Fechado por padrão: sem `WEB_UI`, sem interface do ADK
 
@@ -425,6 +431,9 @@ instância parada: quem esperar recebe um orçamento novo. O teto real do gasto
 continua sendo o saldo pré-pago da chave. Em produção, o limite seria
 por cliente autenticado, e o limite por IP ficaria na borda (Cloudflare ou
 Cloud Armor).
+Desde a decisão 47, com o IP confiável, o orçamento ganhou um segundo nível,
+por visitante; desde a 50, o teto diário que sobrevive a reinício fica numa
+cota do Google, e não na memória do servidor.
 
 ### 43. Cabeçalhos de segurança, com a CSP pelo hash do conteúdo
 
@@ -477,6 +486,9 @@ só mais um dado pessoal sem uso.
 quando lê o rodapé. Para uma demonstração enviada a avaliadores, com o registro
 mínimo e prazo definido, foi o suficiente. Não há como saber qual avaliador
 abriu a página, só que alguém abriu.
+Desde a decisão 51 não há mais a caixa do navegador nem nome de usuário: a
+página de entrada pede só a senha, e o rodapé dela traz o mesmo aviso, com
+mais um motivo: barrar quem tenta adivinhar a senha.
 
 ### 47. Só o Worker alcança o servidor, e o limite passa a ser também por visitante
 
@@ -628,3 +640,23 @@ mensagem que estava escrevendo se perde. As duas páginas têm cada uma o própr
 `<style>`, por causa da CSP por hash; a paleta fica repetida, e um teste
 confere que é a mesma. Continua não sendo autenticação (decisão 31): a senha é
 uma só e não identifica ninguém.
+
+## Datas
+
+### 52. Prazos contados em dias de calendário de Brasília
+
+A regra conta o atraso, os 7 dias para informar avaria e os 30 dias para pedir
+reembolso em dias de calendário. A data de hoje vem de `today()`
+(`support_agent/clock.py`), no fuso `America/Sao_Paulo`, e não no do servidor:
+no Cloud Run o relógio está em UTC, e das 21h à meia-noite de Brasília o
+servidor já estaria no dia seguinte, o que fecharia a janela de 30 dias três
+horas antes para o cliente. A API mock monta as datas dos pedidos de exemplo
+com o mesmo relógio, então os exemplos do README dão o mesmo resultado a
+qualquer hora. A escolha é da fase 5, quando o agente foi escrito; o registro
+veio depois, numa revisão da documentação.
+**Custo:** um fuso só para o país inteiro. Para um cliente em Manaus ou Rio
+Branco, o dia vira uma ou duas horas antes da meia-noite local. Uma API real
+teria de mandar as datas no mesmo calendário: a API mock garante isso por usar
+o mesmo relógio, e uma API de verdade precisaria combinar. `clock.py` não tem
+teste próprio: a regra é testada com a data passada por parâmetro (decisão 1),
+e o fuso só se confere lendo o código.

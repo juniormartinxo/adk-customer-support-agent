@@ -67,7 +67,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requires_api_key"   # 326 testes, sem chave e sem rede externa
+uv run pytest -m "not requires_api_key"   # 327 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 18 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -81,19 +81,20 @@ uv run pytest tests/eval                  # 18 testes com o Gemini real; exige G
 
 Os testes marcados com `requires_api_key` são pulados quando não há
 `GOOGLE_API_KEY`. Com a chave no `.env` ou no `.env.local`, um `uv run pytest`
-sem o filtro roda também os 18 com o modelo real, e gasta cota. É o que acontece no CI (`.github/workflows/ci.yml`), que roda
-lint e os testes sem chave.
+sem o filtro roda também os 18 com o modelo real, e gasta cota. O CI
+(`.github/workflows/ci.yml`) roda `uv run pytest` sem chave: lint, formatação e
+os testes sem chave, com os 18 pulados.
 
 Os testes com o modelo real dependem da cota da chave. Com a cota gratuita,
 rodar duas coisas ao mesmo tempo na mesma chave gera erro 429 e falha de teste.
 
 ## O que foi executado e o que não foi
 
-Feito em 11/12/2026, em Linux (WSL2).
+Feito entre 11 e 14/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os testes sem chave: 326 em 14/12/2026, no código da decisão 51.
+- Lint e os testes sem chave: 327 em 14/12/2026, no código da decisão 51.
 - Os 18 testes com o Gemini real (`gemini-3.5-flash-lite`) numa rodada só, em
   14/12/2026, no código das decisões 39 a 50: os dois eval sets, os quatro de
   `test_real_model.py` e os 12 ataques pela conversa, com o índice local. Uma
@@ -203,6 +204,8 @@ Feito em 11/12/2026, em Linux (WSL2).
 **Escrito e não executado**
 
 - Exportação para um coletor OTLP (`OTEL_DESTINATION=otlp`).
+- A troca dos segredos no serviço publicado (`docs/operacao.md`, "Trocar os
+  segredos").
 
 **Limites que você deve conhecer**
 
@@ -246,15 +249,20 @@ traz uma ordem ao modelo no nome do destinatário.
 ## Estrutura
 
 ```
-support_agent/     o agente: agent.py, tools.py, rules.py, api_client.py,
-                   policies.py, guards.py, masking.py, observability.py
-api_mock/          API corporativa de mentira (FastAPI)
-docs/politicas/    políticas da empresa fictícia (e o documento envenenado)
-tests/unit/        testes sem chave
-tests/eval/        eval sets do ADK e testes com o modelo real
-web/index.html     página de conversa em português (um arquivo, sem build)
-infra/cloudflare/  Worker que liga o domínio próprio ao serviço no Cloud Run
-main.py            servidor do agente
+support_agent/        o agente: agent.py, tools.py, rules.py, clock.py,
+                      api_client.py, policies.py, guards.py, masking.py,
+                      observability.py, config.py
+                      e as travas do servidor: access.py, login.py, limits.py,
+                      page.py
+api_mock/             API corporativa de mentira (FastAPI)
+docs/politicas/       políticas da empresa fictícia (e o documento envenenado)
+tests/unit/           testes sem chave
+tests/eval/           eval sets do ADK e testes com o modelo real
+web/index.html        página de conversa em português (um arquivo, sem build)
+web/login.html        página de entrada, sem script
+infra/cloudflare/     Worker que liga o domínio próprio ao serviço no Cloud Run
+infra/agent_search/   script que cria o data store do Agent Search
+main.py               servidor do agente
 Dockerfile, docker-compose.yml
 ```
 
@@ -262,7 +270,7 @@ Dockerfile, docker-compose.yml
 
 - [docs/arquitetura.md](docs/arquitetura.md): componentes, fluxo do reembolso e
   onde mora cada garantia.
-- [docs/decisoes.md](docs/decisoes.md): 51 decisões, cada uma com o que custa.
+- [docs/decisoes.md](docs/decisoes.md): 52 decisões, cada uma com o que custa.
 - [docs/operacao.md](docs/operacao.md): variáveis, falhas simuladas, logs,
   métricas, o que fazer quando algo quebra e o deploy no Cloud Run.
 - [docs/entrevista.md](docs/entrevista.md): 22 perguntas sobre este código, com

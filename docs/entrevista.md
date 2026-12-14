@@ -1,6 +1,6 @@
 # Perguntas de entrevista sobre este código
 
-Quinze perguntas que um entrevistador faria, com a resposta e onde ela está no
+Perguntas que um entrevistador faria, com a resposta e onde ela está no
 código. As linhas foram conferidas por script no commit desta versão; se o
 código mudou depois, procure pelo nome da função.
 
@@ -69,7 +69,7 @@ dois lados.
 ## 7. Como você garante que CPF, e-mail e telefone não chegam ao modelo?
 
 Com dois callbacks registrados no agente
-(`support_agent/agent.py:90`]). Um mascara o retorno de toda tool
+(`support_agent/agent.py:90`). Um mascara o retorno de toda tool
 (`support_agent/guards.py:39`) e o outro mascara tudo que vai na
 requisição ao modelo, incluindo o que o usuário digitou
 (`support_agent/guards.py:51`). O teste
@@ -168,8 +168,9 @@ presa por mais de 5 minutos, sem erro nenhum. O teste é
 
 Com a interface do ADK desligada, como em produção, só conversar. O app do
 ADK cria 33 rotas, entre elas as de listar, ler, alterar
-e apagar a sessão de qualquer usuário. A página usa três, e um middleware atende
-só essas, por método e caminho inteiro
+e apagar a sessão de qualquer usuário. A página de conversa usa três (a raiz, a
+criação de sessão e o `/run`), a de entrada mais duas (`GET` e `POST /login`), e
+um middleware atende só essas, por método e caminho inteiro
 (`support_agent/access.py:155`); o resto responde 404. É lista do que fica,
 não do que sai: uma rota nova numa versão futura do ADK já nasce fechada. Ele
 fica por dentro da entrada (`support_agent/access.py:281`), então quem
@@ -190,16 +191,26 @@ servidor, e uma revisão independente mostrou que o cliente podia escolher. Os
 testes de cada campo recusado estão em
 `tests/unit/test_page_routes_only.py:193`.
 
-## 17. Alguém com a senha consegue gastar todo o seu crédito do Gemini?
+## 17. Alguém consegue gastar todo o seu crédito do Gemini?
 
-Não mais do que o orçamento. Cada mensagem tem um teto de 8 chamadas ao modelo
-(`main.py:50`); sem isso, o padrão do ADK
-é 500. E o servidor inteiro aceita 20 requisições por minuto e 300 por dia
-(`support_agent/limits.py:58`), contadas em janelas deslizantes. O limite
-é global, e não por visitante, de propósito: a senha é uma só e o IP pode ser
-forjado por quem chama o `run.app` direto. O preço é que um abusador derruba a
-demonstração para todos até a janela andar
-(`tests/unit/test_limits.py:72`).
+Não mais do que os limites, em quatro níveis. Cada mensagem tem um teto de 8
+chamadas ao modelo (`main.py:50`); sem isso, o padrão do ADK é 500, e um
+callback troca a oitava chamada por uma resposta educada
+(`support_agent/guards.py:150`). O servidor inteiro aceita 20 requisições por
+minuto e 300 por dia (`support_agent/limits.py:58`), contadas em janelas
+deslizantes; passou, 429 até a janela andar
+(`tests/unit/test_limits.py:47`). Cada IP aceita 10 e 60
+(`support_agent/limits.py:81`), e uma pessoa sozinha não bloqueia as outras
+(`tests/unit/test_limits.py:108`). E o teto diário que sobrevive a reinício
+fica no Google: uma cota de 1.000 chamadas por dia ao modelo no projeto da
+chave (decisão 50).
+
+No começo o limite era só global, porque o IP podia ser forjado por quem
+chamasse o `run.app` direto; o limite por IP só entrou quando o servidor passou
+a aceitar apenas o Worker (decisão 47). O preço que sobra: quem troca de IP
+ainda esgota o orçamento global e derruba a demonstração para todos até a
+janela andar, e, desde a página de entrada, cada tentativa de senha também
+conta, então nem é preciso ter a senha para isso (decisão 51).
 
 ## 18. A página tem Content-Security-Policy? Com script inline?
 
