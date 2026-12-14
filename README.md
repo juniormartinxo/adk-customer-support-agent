@@ -1,11 +1,11 @@
-# adk-customer-support-agent
+# Lia · atendente de IA da LogiBR
 
-Agente de atendimento de uma transportadora fictícia, a LogiBR, feito com o
+A Lia é a atendente virtual de uma transportadora fictícia, a LogiBR, feita com o
 [Google ADK](https://adk.dev) 2.16.1 em Python 3.13. Projeto de portfólio:
 pequeno de propósito, com as partes difíceis de um agente em produção
 resolvidas em código e cobertas por teste.
 
-O agente consulta pedidos, diz se há direito a reembolso, abre o reembolso e
+A Lia consulta pedidos, diz se há direito a reembolso, abre o reembolso e
 responde dúvidas sobre as políticas da empresa. O modelo conversa e escolhe a
 ferramenta. Quem decide é o código:
 

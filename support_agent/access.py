@@ -24,7 +24,7 @@ from starlette.datastructures import Headers
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-_CHALLENGE = {"WWW-Authenticate": 'Basic realm="Atendimento LogiBR", charset="UTF-8"'}
+_CHALLENGE = {"WWW-Authenticate": 'Basic realm="Lia - Atendimento LogiBR", charset="UTF-8"'}
 
 
 class RequirePassword:

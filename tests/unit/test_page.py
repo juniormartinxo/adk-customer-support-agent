@@ -28,7 +28,7 @@ def test_root_serves_the_portuguese_page_instead_of_the_adk_redirect():
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
     assert '<html lang="pt-BR">' in response.text
-    assert "Atendimento LogiBR" in response.text
+    assert "Lia · Atendimento LogiBR" in response.text
 
 
 def test_other_routes_keep_responding():
