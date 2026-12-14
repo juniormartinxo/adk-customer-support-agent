@@ -5,6 +5,12 @@ A Lia é a atendente virtual de uma transportadora fictícia, a LogiBR, feita co
 pequeno de propósito, com as partes difíceis de um agente em produção
 resolvidas em código e cobertas por teste.
 
+![Conversa com a Lia: o cliente pede o reembolso do pedido LBR-1001, a página mostra a confirmação de R$ 89,90 em botões, o cliente confirma e a Lia informa o código RMB-0002](docs/img/reembolso.gif)
+
+*O pedido de reembolso de ponta a ponta, na página local, com o Gemini de
+verdade: o valor sai da regra em código, e o reembolso só é aberto depois do
+botão Confirmar.*
+
 A Lia consulta pedidos, diz se há direito a reembolso, abre o reembolso e
 responde dúvidas sobre as políticas da empresa. O modelo conversa e escolhe a
 ferramenta. Quem decide é o código:
