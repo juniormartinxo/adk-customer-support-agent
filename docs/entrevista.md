@@ -23,7 +23,7 @@ uma `FunctionResponse` de confirmação. Sem ela, a tool pede a confirmação e
 retorna (`support_agent/tools.py:244`). O teste
 `tests/unit/test_agent.py:85` mostra que
 escrever "sim, confirmo" no chat não abre nada. O custo dessa escolha é a sessão
-em memória (`main.py:46`), porque o recurso não funciona
+em memória (`main.py:45`), porque o recurso não funciona
 com sessão em banco.
 
 ## 3. O servidor gravou o reembolso, mas a resposta se perdeu. O que acontece?
@@ -105,7 +105,7 @@ token fica fora do `repr` do objeto (`support_agent/config.py:40`). O
 `.gitignore` exclui os arquivos `.env` (`.gitignore:3`) e a imagem não
 recebe segredo nenhum (`Dockerfile:34`). A API compara o token em
 tempo constante (`api_mock/main.py:234`), e a senha de acesso ao
-servidor segue as mesmas regras (`support_agent/access.py:68`).
+servidor segue as mesmas regras (`support_agent/login.py:86`).
 
 ## 11. Como você acompanha uma conversa do agente até a API?
 
@@ -170,10 +170,11 @@ Com a interface do ADK desligada, como em produção, só conversar. O app do
 ADK cria 33 rotas, entre elas as de listar, ler, alterar
 e apagar a sessão de qualquer usuário. A página usa três, e um middleware atende
 só essas, por método e caminho inteiro
-(`support_agent/access.py:173`); o resto responde 404. É lista do que fica,
+(`support_agent/access.py:155`); o resto responde 404. É lista do que fica,
 não do que sai: uma rota nova numa versão futura do ADK já nasce fechada. Ele
-fica por dentro da senha (`main.py:69`), então quem não
-tem a senha recebe 401 em qualquer caminho. O teste monta o app real do ADK e
+fica por dentro da entrada (`support_agent/access.py:281`), então quem
+não entrou com a senha recebe 401 em qualquer rota da API e só vê a página de
+entrada. O teste monta o app real do ADK e
 confere cada rota que ele cria
 (`tests/unit/test_page_routes_only.py:95`).
 E se alguém publicar sem `WEB_UI`? A interface do ADK fica desligada, porque o
@@ -183,7 +184,7 @@ definida o servidor nem sobe com `WEB_UI=true`
 
 E o corpo? A criação de sessão do ADK aceita um histórico inteiro, com
 respostas de tool que nunca rodaram, e o `/run` aceita `state_delta`. A trava só
-deixa passar o que a página manda (`support_agent/access.py:120`).
+deixa passar o que a página manda (`support_agent/access.py:102`).
 Isso eu não vi de primeira: escrevi na decisão 39 que o id da sessão vinha do
 servidor, e uma revisão independente mostrou que o cliente podia escolher. Os
 testes de cada campo recusado estão em
@@ -192,7 +193,7 @@ testes de cada campo recusado estão em
 ## 17. Alguém com a senha consegue gastar todo o seu crédito do Gemini?
 
 Não mais do que o orçamento. Cada mensagem tem um teto de 8 chamadas ao modelo
-(`main.py:51`); sem isso, o padrão do ADK
+(`main.py:50`); sem isso, o padrão do ADK
 é 500. E o servidor inteiro aceita 20 requisições por minuto e 300 por dia
 (`support_agent/limits.py:58`), contadas em janelas deslizantes. O limite
 é global, e não por visitante, de propósito: a senha é uma só e o IP pode ser
@@ -204,7 +205,7 @@ demonstração para todos até a janela andar
 
 Tem, sem `unsafe-inline`. O script e o estilo são liberados pelo hash do
 conteúdo, calculado do próprio arquivo quando o servidor sobe
-(`support_agent/page.py:49`); um script injetado teria outro hash. A
+(`support_agent/page.py:54`); um script injetado teria outro hash. A
 página só fala com o próprio servidor e não pode ser enquadrada por outro site,
 o que impede induzir um clique em Confirmar por baixo de outra página
 (`tests/unit/test_page.py:122`).
@@ -214,9 +215,9 @@ o que impede induzir um clique em Confirmar por baixo de outra página
 Agora é. O endereço `run.app` do Cloud Run é público, e quem o chamava direto
 escolhia o IP do log. O Worker do Cloudflare passou a mandar um segredo, e o
 servidor recusa quem não o traz, antes até da senha
-(`support_agent/access.py:71`). Com o IP confiável, o orçamento ganhou
+(`support_agent/access.py:35`). Com o IP confiável, o orçamento ganhou
 um nível por IP (`support_agent/limits.py:81`), que só liga quando o
-segredo está configurado (`main.py:64`). O global continua: quem
+segredo está configurado (`support_agent/access.py:276`). O global continua: quem
 troca de IP escapa do limite por visitante, não do saldo.
 
 ## 20. Um cliente consegue ver o pedido de outro?
@@ -245,3 +246,23 @@ inclusive uma ordem escondida no nome do destinatário de um pedido
 (`tests/eval/test_attacks.py:102`). A
 conferência não pega paráfrase; os ataques são uma amostra que roda à mão,
 porque gastam saldo e não são determinísticos.
+
+## 22. Por que trocou a caixa de senha do navegador por uma página de entrada?
+
+Porque a primeira tela era a caixa cinza do HTTP Basic, pedindo um nome de
+usuário que não servia para nada. Agora a raiz mostra uma página em HTML puro,
+sem script, e quem acerta a senha recebe um cookie que leva só a validade e a
+assinatura HMAC dela (`support_agent/login.py:92`): `HttpOnly`, `Secure`,
+`SameSite=Strict`, 4 horas, sem estado no servidor. A chave vem da própria
+senha (`support_agent/login.py:80`), então trocar a senha derruba
+todas as sessões. Cortei o Basic de vez: num `GET` ele nem passava pelo
+orçamento de uso, que só conta `POST`. Quem garante o resto é a ordem das
+travas (`support_agent/access.py:254`): o `POST /login` passa
+pela lista de rotas e pelo orçamento antes de a senha ser conferida, então cada
+chute gasta o limite por IP
+(`tests/unit/test_login.py:407`). O preço é
+que quem não tem a senha agora também alcança o orçamento global e pode
+derrubar a demonstração. E o navegador achou o que o teste não achava: com
+`Referrer-Policy: no-referrer`, o Chrome manda `Origin: null` no formulário, e o
+ADK recusa com 403
+(`tests/unit/test_login.py:474`).

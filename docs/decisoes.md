@@ -253,6 +253,8 @@ uso de quem a tem. Não há bloqueio por tentativas: a defesa contra adivinhaç�
 a senha ser longa e aleatória. Só vale atrás de HTTPS. Em produção, o lugar disso
 é um provedor de identidade na frente do serviço (IAP ou equivalente) e limite
 de uso por usuário.
+Desde a decisão 51, a senha é digitada numa página de entrada, e não mais
+enviada por HTTP Basic; cada tentativa conta no orçamento de uso.
 
 ### 32. Todos os traces amostrados na demonstração
 
@@ -569,3 +571,60 @@ chamadas num dia. O ajuste exigiu ignorar a checagem de uso atual, que o Google
 não conseguiu ler; o uso do dia estava em algumas dezenas. Trocar o modelo
 padrão (`MODEL`) exige repetir o ajuste para o modelo novo. O saldo pré-pago
 continua sendo o último teto.
+
+### 51. Página de entrada com sessão por cookie assinado, no lugar do HTTP Basic
+
+Com o HTTP Basic, a primeira coisa que o visitante via era a caixa cinza do
+navegador, pedindo um nome de usuário que não servia para nada. Agora `GET /`
+sem sessão mostra a página de entrada da Lia (`web/login.html`): HTML puro, o
+mesmo cabeçalho e a mesma paleta da conversa, um campo de senha e o botão
+Entrar, sem JavaScript (a CSP dela é `script-src 'none'` e `form-action
+'self'`). O `POST /login` compara a senha em tempo constante. Certa, responde
+303 para `/` com o cookie `__Host-lia_access`, que leva só a validade e a
+assinatura HMAC-SHA256 dela, com `HttpOnly`, `Secure`, `SameSite=Strict`,
+`Path=/` e 4 horas de vida; o servidor não guarda nada
+(`support_agent/login.py`). Errada, a mesma página volta com "Senha
+incorreta." e status 401. Sem sessão, as rotas da API respondem 401 sem
+`WWW-Authenticate`, que é o cabeçalho que fazia o navegador abrir a caixa, e o
+WebSocket é fechado. Se a sessão vencer no meio da conversa, a página do chat
+recebe 401 e leva o visitante a `/login?expired=1`, que mostra "Sua sessão
+expirou".
+
+A chave do HMAC é derivada de `ACCESS_PASSWORD` (HMAC da senha com um rótulo
+fixo), e não um segredo novo: nada a mais para guardar e trocar nos dois
+fornecedores, a receita de deploy não muda, e trocar a senha encerra todas as
+sessões de uma vez. O HTTP Basic foi cortado de vez, sem período de
+convivência. Os únicos clientes eram a página e os scripts de conferência, que
+passaram a entrar pelo `/login`; e o Basic num `GET` não passava pelo orçamento
+de uso, que só conta `POST`, então manter os dois caminhos deixaria um jeito de
+tentar senhas fora do limite.
+
+A ordem das travas é a garantia, e saiu de `main.py` para
+`install_access_controls` (`support_agent/access.py`), onde tem teste com o app
+real do ADK: `RequireProxy`, `RequireLogin`, `PageRoutesOnly` e `UsageBudget`,
+de fora para dentro. O `POST /login` atravessa a lista de rotas, que só aceita
+o formulário com o campo da senha (até 256 caracteres), e o orçamento: cada
+tentativa gasta uma unidade do limite por IP (10 por minuto, 60 por dia) e do
+global. O log registra `login failed` e `login succeeded` com IP, país e
+navegador, nunca o que foi digitado, e o rodapé da página diz isso. O
+navegador achou um defeito que os testes não pegavam: com
+`Referrer-Policy: no-referrer`, o Chrome manda `Origin: null` no envio do
+formulário, e a conferência de origem do ADK responde 403. A página de entrada
+usa `same-origin`, e um teste registra a regra do ADK.
+**Custo:** quem não tem a senha passa a alcançar o orçamento de uso. Antes, só
+quem tinha a senha podia esgotá-lo; agora qualquer pessoa que passe pelo
+Worker gasta o orçamento global com tentativas de entrada e derruba a
+demonstração para todos até a janela andar: com 10 por minuto por IP, dois IPs
+enchem o minuto, e cinco, o dia. Uma janela separada para o login evitaria isso
+e não foi feita. A chave vem da senha, então quem capturar um cookie pode
+tentar adivinhar a senha fora do servidor; com os 20 caracteres aleatórios do
+`token_urlsafe(15)` isso é inviável, com uma senha fraca não seria. Sem estado
+no servidor, não há como sair nem revogar um cookie só: um cookie copiado vale
+até vencer, e a única revogação é trocar a senha. `SameSite=Strict` faz o
+navegador não mandar o cookie quando o visitante chega por um link de outro
+site (o e-mail, por exemplo), e ele vê a entrada de novo mesmo dentro das 4
+horas. Quem passar de 4 horas na demonstração digita a senha de novo, e a
+mensagem que estava escrevendo se perde. As duas páginas têm cada uma o próprio
+`<style>`, por causa da CSP por hash; a paleta fica repetida, e um teste
+confere que é a mesma. Continua não sendo autenticação (decisão 31): a senha é
+uma só e não identifica ninguém.

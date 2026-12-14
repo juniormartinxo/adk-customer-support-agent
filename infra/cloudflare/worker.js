@@ -3,9 +3,9 @@
 // O mapeamento de domínio do Cloud Run não existe em southamerica-east1, e o
 // balanceador de carga do Google tem custo fixo. Este Worker é o caminho sem
 // custo: recebe a requisição no domínio próprio e a repete para o endereço
-// run.app. Ele não autentica ninguém: a senha continua sendo conferida pelo
-// servidor do agente (support_agent/access.py), e o cabeçalho Authorization
-// passa por aqui sem ser lido nem guardado.
+// run.app. Ele não autentica ninguém: a senha e o cookie da sessão de acesso
+// são conferidos pelo servidor do agente (support_agent/login.py), e passam
+// por aqui sem ser lidos nem guardados.
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);

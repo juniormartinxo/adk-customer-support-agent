@@ -40,7 +40,7 @@ uv run python main.py         # terminal 2, porta 8080
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | sem padrão | Coletor, quando o destino é `otlp`. |
 | `OTEL_TRACES_SAMPLER` | padrão do SDK | `always_on` grava o trace de toda requisição. Necessário no Cloud Run para ver as conversas. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` | `NO_CONTENT` | Mantém prompt e resposta fora dos spans. |
-| `ACCESS_PASSWORD` | vazia | Senha pedida pelo navegador em todas as rotas. Vazia: sem senha. Segredo. |
+| `ACCESS_PASSWORD` | vazia | Senha digitada na página de entrada (`GET /` sem sessão, `POST /login`). Certa, o servidor grava um cookie assinado de 4 horas, cuja chave é derivada desta senha: trocá-la encerra todas as sessões de acesso. Sem sessão, a API responde 401. Vazia: sem página de entrada, e a conversa abre direto (só na própria máquina). Segredo (decisão 51). |
 | `WEB_UI` | `false` | `true` liga a interface do ADK (`/dev-ui/`) e todas as rotas da API, para uso na própria máquina; o `.env.example` traz `true`. Com `false`, só as rotas que a página usa respondem, e as outras dão 404 (decisão 39). O servidor recusa subir com `true` e `ACCESS_PASSWORD` definida (decisão 40). |
 | `API_REQUESTS_PER_MINUTE`, `API_REQUESTS_PER_DAY` | `20`, `300` | Orçamento de requisições à API (criação de sessão e mensagens), do servidor inteiro. Passou, 429 até a janela andar (decisão 42). Só com `WEB_UI=false`. |
 | `API_REQUESTS_PER_VISITOR_PER_MINUTE`, `API_REQUESTS_PER_VISITOR_PER_DAY` | `10`, `60` | O mesmo orçamento por IP de visitante. Só liga com `PROXY_SECRET`, quando o IP é confiável. |
@@ -234,11 +234,12 @@ npx wrangler deploy     # publica o Worker e cria o registro DNS e o certificado
 ```
 
 O endereço e o destino ficam em `infra/cloudflare/wrangler.toml` (`pattern` e
-`ORIGIN`). Conferido pelo domínio próprio: 401 sem a senha, o pedido de senha
-do navegador chega intacto, e a conversa completa funciona com ela.
+`ORIGIN`). Conferido pelo domínio próprio: sem sessão, a página de entrada; o
+cookie da sessão de acesso passa pelo Worker nos dois sentidos, e a conversa
+completa funciona depois de entrar.
 
-- **A senha continua sendo conferida pelo servidor do agente.** O Worker não
-  autentica ninguém nem guarda nada. Com `PROXY_SECRET` no servidor, o endereço
+- **A senha e o cookie de acesso são conferidos pelo servidor do agente.** O
+  Worker não autentica ninguém nem guarda nada. Com `PROXY_SECRET` no servidor, o endereço
   `run.app` responde 403 a quem não passa pelo Worker (decisão 47).
 - **O Cloud Run passa a ver o IP do Cloudflare, não o do visitante.** O Worker
   repassa o IP e o país em dois cabeçalhos, e o servidor os registra ao abrir a
@@ -292,8 +293,8 @@ curl -s -X POST "https://billingbudgets.googleapis.com/v1/$CONTA_FAT/budgets" \
 
 ### Ver quem acessou
 
-O servidor grava uma linha de log a cada vez que alguém abre a página com a
-senha certa, com o IP, o país e o navegador do visitante:
+O servidor grava uma linha de log a cada vez que alguém abre a página de
+conversa depois de entrar, com o IP, o país e o navegador do visitante:
 
 ```bash
 gcloud logging read 'resource.type="cloud_run_revision"
@@ -306,9 +307,19 @@ O IP e o país vêm de cabeçalhos que o Worker do Cloudflare acrescenta. Com
 `PROXY_SECRET` definida, só o Worker alcança o servidor, então o IP é o que o
 Cloudflare viu (decisão 47).
 
-Para ver também as tentativas sem senha (status 401), use o registro de
-requisições do próprio Cloud Run. Pelo domínio próprio, o IP dessa lista é o do
-Cloudflare:
+Cada tentativa de entrada também vira uma linha, `login failed` ou
+`login succeeded`, com os mesmos campos e nunca com o que foi digitado:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision"
+  AND resource.labels.service_name="atendimento" AND jsonPayload.message:"login"' \
+  --freshness=7d --limit=200 \
+  --format='table(timestamp.date("%d/%m %H:%M", tz="America/Sao_Paulo"), jsonPayload.message, jsonPayload.visitor_ip, jsonPayload.visitor_country)'
+```
+
+Para ver todas as requisições, inclusive as recusadas sem sessão (status 401),
+use o registro de requisições do próprio Cloud Run. Pelo domínio próprio, o IP
+dessa lista é o do Cloudflare:
 
 ```bash
 gcloud logging read 'resource.type="cloud_run_revision"
@@ -393,9 +404,11 @@ Agent Search → Armazenamentos de dados, no console, ou junto com o projeto.
 
 ## Antes de divulgar o endereço
 
-- `ACCESS_PASSWORD` definida, com valor longo e aleatório. O navegador pede usuário
-  e senha: o usuário pode ser qualquer um. É uma trava de demonstração, não
-  autenticação (decisão 31).
+- `ACCESS_PASSWORD` definida, com valor longo e aleatório: além de ser o que se
+  digita na página de entrada, ela é a origem da chave que assina o cookie de
+  acesso (decisão 51). É uma trava de demonstração, não autenticação (decisão 31).
+  O cookie é `Secure` e com o prefixo `__Host-`: só funciona em HTTPS ou em
+  `http://127.0.0.1` (o navegador trata o endereço local como seguro).
 - `WEB_UI=false` (ou ausente), para desligar a interface do ADK, que mostra
   sessões e traces de todos, e fechar as rotas da API que a página não usa
   (decisão 39). Com a senha definida, o servidor recusa `WEB_UI=true`.
@@ -410,8 +423,9 @@ Agent Search → Armazenamentos de dados, no console, ou junto com o projeto.
   no máximo 500 conversas e descarta as mais antigas.
 - O IP do visitante passa a ser um dado pessoal gravado no log, pelo prazo de
   retenção do Cloud Logging (30 dias por padrão).
-- A página de conversa é uma demonstração: sem login, sem histórico e sem
-  resposta em tempo real (o texto chega inteiro, de uma vez).
+- A página de conversa é uma demonstração: sem conta de usuário (a senha é uma
+  só), sem histórico e sem resposta em tempo real (o texto chega inteiro, de
+  uma vez).
 - A interface do ADK é de desenvolvimento e só existe em inglês.
 - Sem limite de requisições por usuário: quem alcança o serviço gasta a cota da
   chave do Gemini.

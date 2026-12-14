@@ -20,7 +20,7 @@ PAGE = Path(__file__).resolve().parent.parent / "web" / "index.html"
 logger = logging.getLogger(__name__)
 
 
-def _visitor(request: Request) -> dict[str, str | None]:
+def visitor_fields(request: Request) -> dict[str, str | None]:
     """De onde veio quem abriu a página.
 
     Com o domínio próprio, a conexão chega do proxy, e o endereço real vem nos
@@ -40,13 +40,18 @@ def _visitor(request: Request) -> dict[str, str | None]:
 
 
 def _inline_hash(html: str, tag: str) -> str:
-    """Hash do conteúdo do único <script> ou <style> da página, no formato da CSP."""
+    """Hash do conteúdo do único <script> ou <style> da página, no formato da CSP.
+
+    Página sem a tag: 'none', isto é, nada desse tipo roda.
+    """
+    if f"<{tag}>" not in html:
+        return "'none'"
     content = html.split(f"<{tag}>", 1)[1].split(f"</{tag}>", 1)[0]
     digest = base64.b64encode(hashlib.sha256(content.encode()).digest()).decode()
     return f"'sha256-{digest}'"
 
 
-def security_headers(html: str) -> dict[str, str]:
+def security_headers(html: str, form_action: str = "'none'") -> dict[str, str]:
     """Cabeçalhos de segurança da página.
 
     A CSP libera o script e o estilo da página pelo hash do conteúdo, e não por
@@ -55,6 +60,9 @@ def security_headers(html: str) -> dict[str, str]:
     dentro de outro site (frame-ancestors), o que impede alguém de enquadrá-la
     para induzir um clique em Confirmar. O hash é calculado ao subir o
     servidor, então editar a página não exige atualizar nada aqui.
+
+    form_action: para onde um <form> pode ser enviado. 'none' na página do
+    chat, cujo formulário é tratado pelo script; 'self' na página de entrada.
     """
     policy = "; ".join(
         [
@@ -65,7 +73,7 @@ def security_headers(html: str) -> dict[str, str]:
             # O ícone vazio da aba (<link rel="icon" href="data:,">).
             "img-src data:",
             "base-uri 'none'",
-            "form-action 'none'",
+            f"form-action {form_action}",
             "frame-ancestors 'none'",
         ]
     )
@@ -89,7 +97,7 @@ def serve_page(app: FastAPI, file: Path = PAGE) -> None:
 
     async def page(request: Request) -> FileResponse:
         # Uma linha por abertura da página: é o registro de que alguém acessou.
-        logger.info("page opened", extra=_visitor(request))
+        logger.info("page opened", extra=visitor_fields(request))
         return FileResponse(file, media_type="text/html", headers=headers)
 
     # No começo da lista: o ADK já registra "/" redirecionando para /dev-ui/, e

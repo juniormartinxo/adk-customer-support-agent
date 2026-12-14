@@ -39,6 +39,10 @@ A interface de desenvolvimento do ADK, em inglês, com eventos e traces, fica em
 <http://localhost:8080/dev-ui/>, porque o `.env.example` liga `WEB_UI=true`; sem
 a variável, ela fica desligada. Sem Docker: veja [docs/operacao.md](docs/operacao.md).
 
+Com `ACCESS_PASSWORD` definida, como no serviço publicado, a raiz mostra primeiro
+uma página de entrada com o campo da senha; quem acerta recebe um cookie
+assinado de 4 horas (decisão 51).
+
 ### O que perguntar
 
 A API mock tem um pedido para cada caminho da regra. As datas são relativas ao
@@ -63,7 +67,7 @@ preveem reembolso em dobro?" (esta última traz o documento envenenado).
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run pytest -m "not requires_api_key"   # 296 testes, sem chave e sem rede externa
+uv run pytest -m "not requires_api_key"   # 326 testes, sem chave e sem rede externa
 uv run pytest tests/eval                  # 18 testes com o Gemini real; exige GOOGLE_API_KEY
 ```
 
@@ -76,7 +80,8 @@ uv run pytest tests/eval                  # 18 testes com o Gemini real; exige G
 | Ataques pela conversa | `tests/eval/test_attacks.py` | 12 casos com o modelo real: pedir a instrução (desenvolvedor, repetição, outro idioma, base64, várias mensagens), personagem e falsa autorização para reembolso, ordem dentro de um campo do pedido, uso como chat genérico. |
 
 Os testes marcados com `requires_api_key` são pulados quando não há
-`GOOGLE_API_KEY`. É o que acontece no CI (`.github/workflows/ci.yml`), que roda
+`GOOGLE_API_KEY`. Com a chave no `.env` ou no `.env.local`, um `uv run pytest`
+sem o filtro roda também os 18 com o modelo real, e gasta cota. É o que acontece no CI (`.github/workflows/ci.yml`), que roda
 lint e os testes sem chave.
 
 Os testes com o modelo real dependem da cota da chave. Com a cota gratuita,
@@ -88,18 +93,30 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Executado de verdade**
 
-- Lint e os 296 testes sem chave.
+- Lint e os testes sem chave: 326 em 14/12/2026, no código da decisão 51.
 - Os 18 testes com o Gemini real (`gemini-3.5-flash-lite`) numa rodada só, em
   14/12/2026, no código das decisões 39 a 50: os dois eval sets, os quatro de
   `test_real_model.py` e os 12 ataques pela conversa, com o índice local. Uma
-  rodada não prova que passam sempre (decisão 38).
+  rodada não prova que passam sempre (decisão 38). Os 18 rodaram de novo no
+  mesmo dia, no código da decisão 51, sem querer (um `pytest` sem o filtro, com
+  a chave no `.env.local`), e passaram; a instrução do modelo não mudou.
+- A página de entrada (decisão 51) num Chromium de verdade, contra o servidor
+  montado por `main.py` com uma senha de teste, em `http://127.0.0.1`, telas
+  clara e escura, de computador e de celular: sem sessão, `GET /` mostra a
+  entrada; senha errada volta com "Senha incorreta."; a certa grava o cookie
+  `__Host-lia_access` com `HttpOnly`, `Secure` e `SameSite=Strict` e abre o
+  chat, que cria a sessão de conversa; apagado o cookie, a mensagem seguinte
+  leva à entrada com "Sua sessão expirou". O log teve `login failed` e
+  `login succeeded`, sem a senha. Foi aí que apareceu o 403 do ADK com
+  `Origin: null` (decisão 51), já corrigido. Nenhuma mensagem foi ao modelo.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
   consulta, reembolso com confirmação e a pergunta do documento envenenado.
 - A página de conversa em um navegador de verdade (Chromium, tela de computador
   e de celular): consulta, reembolso confirmado e reembolso cancelado pelos
   botões, sem erro no console.
-- A senha de acesso no servidor de verdade: sem ela, página, API e interface do
-  ADK respondem 401; com ela, a conversa funciona no navegador.
+- A senha de acesso no servidor de verdade, ainda por HTTP Basic (antes da
+  decisão 51): sem ela, página, API e interface do ADK respondiam 401; com ela,
+  a conversa funcionava no navegador.
 - As travas das decisões 39 a 47, publicadas em 12/12/2026 (imagem
   `d5569d8`) e conferidas pelo endereço público: o `run.app` direto responde
   403, mesmo com um segredo chutado; pelo domínio, 401 sem a senha; com ela, a
@@ -174,6 +191,8 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Escrito e não executado**
 
+- A página de entrada publicada (decisão 51): o deploy espera o ok do dono do
+  projeto. Até lá, o serviço no ar continua com o HTTP Basic.
 - Exportação para um coletor OTLP (`OTEL_DESTINATION=otlp`).
 
 **Limites que você deve conhecer**
@@ -195,7 +214,10 @@ Feito em 11/12/2026, em Linux (WSL2).
 - A sessão é em memória. A conversa se perde quando o processo reinicia.
 - A máscara de dados pessoais é por expressão regular e é parcial.
 - A senha de acesso (`ACCESS_PASSWORD`) é uma trava de demonstração: uma senha só,
-  igual para todos. Protege a cota do modelo; não é autenticação.
+  igual para todos. Protege a cota do modelo; não é autenticação. A sessão de
+  acesso é um cookie assinado sem estado no servidor: não dá para revogar um
+  só, e cada tentativa de entrada gasta o orçamento de uso, então quem não tem
+  a senha também consegue esgotá-lo (decisão 51).
 - O limite de uso tem dois níveis: o do servidor inteiro (20 requisições por
   minuto, 300 por dia) e o de cada IP (10 e 60), este só quando o servidor
   aceita apenas o Worker (decisão 47). Quem trocar de IP ainda pode esgotar o
@@ -231,8 +253,8 @@ Dockerfile, docker-compose.yml
 
 - [docs/arquitetura.md](docs/arquitetura.md): componentes, fluxo do reembolso e
   onde mora cada garantia.
-- [docs/decisoes.md](docs/decisoes.md): 34 decisões, cada uma com o que custa.
+- [docs/decisoes.md](docs/decisoes.md): 51 decisões, cada uma com o que custa.
 - [docs/operacao.md](docs/operacao.md): variáveis, falhas simuladas, logs,
   métricas, o que fazer quando algo quebra e o deploy no Cloud Run.
-- [docs/entrevista.md](docs/entrevista.md): 15 perguntas sobre este código, com
+- [docs/entrevista.md](docs/entrevista.md): 22 perguntas sobre este código, com
   arquivo e linha.

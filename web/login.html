@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Lia · Atendimento LogiBR</title>
+<link rel="icon" href="data:,">
+<style>
+  /* Página de entrada. Sem script: a CSP é script-src 'none'. A paleta (os dois
+     blocos :root) é a mesma de web/index.html, e um teste confere. */
+  /* Papéis de cor. O azul é o da marca (#005baa) e fica reservado para ação,
+     foco e a fala de quem escreve; o resto é neutro levemente frio. */
+  :root {
+    color-scheme: light dark;
+    --background: #f3f6fa; --surface: #ffffff; --text: #14202e; --muted: #566475;
+    --border: #dfe5ec; --border-strong: #c3cfdc; --field-border: #7f8ea1;
+    --primary: #005baa; --primary-active: #004080; --on-primary: #ffffff;
+    --accent: #005baa; --tint: #e8f1fa; --tint-border: #b9d2ec;
+    --warning: #fdf4e3; --warning-border: #e3bb62; --warning-icon: #855600;
+    --success: #17703f;
+    --shadow: 0 1px 2px rgba(20, 32, 46, .06), 0 10px 24px -14px rgba(20, 32, 46, .28);
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #0d1218; --surface: #151c25; --text: #e6ebf1; --muted: #98a4b3;
+      --border: #253040; --border-strong: #3a495e; --field-border: #5d6d83;
+      --primary: #1668b8; --primary-active: #1b72c6; --on-primary: #ffffff;
+      --accent: #7fb8ee; --tint: #12263a; --tint-border: #24486e;
+      --warning: #2a2413; --warning-border: #6f5d1c; --warning-icon: #e3b94f;
+      --success: #63c792;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 24px -14px rgba(0, 0, 0, .8);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; min-height: 100dvh;
+    background: var(--background); color: var(--text);
+    font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    caret-color: var(--primary); accent-color: var(--primary);
+  }
+  ::selection { background: var(--tint-border); color: var(--text); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon {
+    width: 1.125em; height: 1.125em; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .column { width: 100%; max-width: 760px; margin: 0 auto; padding-inline: 20px; }
+
+  /* Cabeçalho: o mesmo da conversa, sem o botão. */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); }
+  header .column { display: flex; align-items: center; gap: 12px; padding-block: 14px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center;
+    background: var(--primary); color: var(--on-primary);
+  }
+  .logo .icon { width: 21px; height: 21px; }
+  header .title { flex: 1; min-width: 0; }
+  h1 { font-size: 1.0625rem; font-weight: 650; letter-spacing: -.01em; margin: 0; line-height: 1.25; }
+  header p {
+    margin: 1px 0 0; font-size: .8125rem; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Cartão de entrada, no desenho de um card do shadcn: borda fina, sombra
+     curta, título, descrição e o conteúdo num espaçamento só. */
+  main {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 32px 20px 48px;
+  }
+  .card {
+    width: min(100%, 24rem); display: grid; gap: 20px; padding: 24px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card-header { display: grid; gap: 4px; }
+  h2 { font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; margin: 0; line-height: 1.3; }
+  .description { margin: 0; font-size: .875rem; color: var(--muted); }
+  .field { display: grid; gap: 7px; }
+  label { font-size: .875rem; font-weight: 550; }
+  input {
+    width: 100%; height: 42px; padding: 0 12px; font: inherit; color: var(--text);
+    background: var(--surface); border: 1px solid var(--field-border); border-radius: 10px;
+    transition: border-color .16s var(--ease);
+  }
+  input:focus { border-color: var(--accent); outline: 3px solid var(--tint-border); outline-offset: 0; }
+  .notice {
+    display: flex; align-items: flex-start; gap: 8px; margin: 0;
+    font-size: .875rem; color: var(--text);
+    background: var(--warning); border: 1px solid var(--warning-border); padding: 9px 12px; border-radius: 10px;
+  }
+  .notice .icon { color: var(--warning-icon); margin-top: 2px; }
+  button {
+    width: 100%; height: 42px; font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer;
+    background: var(--primary); color: var(--on-primary); border: 1px solid transparent; border-radius: 10px;
+    transition: background-color .16s var(--ease);
+  }
+  button:hover, button:active { background: var(--primary-active); }
+  .caption {
+    width: min(100%, 24rem); margin: 0; font-size: .75rem; line-height: 1.45; color: var(--muted);
+    text-align: center;
+  }
+
+  @media (max-width: 640px) {
+    .column { padding-inline: 14px; }
+    main { justify-content: flex-start; padding: 28px 14px 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="column">
+    <span class="logo" aria-hidden="true">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M21 8.2 12 3 3 8.2v7.6L12 21l9-5.2V8.2Z"/><path d="m3.3 8.4 8.7 5 8.7-5M12 13.4V21"/></svg>
+    </span>
+    <div class="title">
+      <h1>Lia · Atendimento LogiBR</h1>
+      <p>Demonstração: empresa e pedidos fictícios</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <form method="post" action="/login" class="card">
+    <div class="card-header">
+      <h2>Entrar</h2>
+      <p class="description">Digite a senha de acesso que você recebeu para conversar com a Lia.</p>
+    </div>
+    <!-- notice -->
+    <div class="field">
+      <label for="password">Senha</label>
+      <input type="password" id="password" name="password" autocomplete="current-password"
+             maxlength="256" required autofocus>
+    </div>
+    <button type="submit">Entrar</button>
+  </form>
+  <p class="caption">
+    Registramos IP, país e navegador de acesso, por 30 dias, só para saber se a
+    demonstração foi aberta e para barrar quem tenta adivinhar a senha.
+  </p>
+</main>
+
+</body>
+</html>

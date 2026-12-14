@@ -335,11 +335,18 @@ function updateControls() {
 }
 
 async function post(path, payload) {
-  return fetch(path, {
+  const r = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+  if (r.status === 401) {
+    // A sessão de acesso venceu (support_agent/login.py): de volta à entrada,
+    // com o aviso. A promessa não termina, e a página sai daqui como está.
+    location.assign("/login?expired=1");
+    return new Promise(() => {});
+  }
+  return r;
 }
 
 // 429: o servidor atingiu o orçamento de uso (support_agent/limits.py).

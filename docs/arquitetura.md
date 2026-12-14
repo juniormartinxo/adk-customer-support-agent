@@ -27,7 +27,9 @@ o que é enviado à API.
 | `main.py` | Sobe o servidor do ADK com logs JSON e OpenTelemetry. |
 | `web/index.html` | Página de conversa em português. Fala com a API do ADK e mostra a confirmação em botões. |
 | `support_agent/page.py` | Serve a página na raiz do servidor e registra no log quem a abriu. |
-| `support_agent/access.py` | Senha de acesso (HTTP Basic) na frente de todas as rotas, para quando o serviço fica na internet. |
+| `web/login.html` | Página de entrada: campo de senha e botão Entrar, em HTML puro, sem script. |
+| `support_agent/login.py` | Confere a senha, emite e confere o cookie assinado da sessão de acesso e serve a página de entrada. |
+| `support_agent/access.py` | Monta as travas na frente de todas as rotas, para quando o serviço fica na internet: só o Worker, sessão de acesso, só as rotas das páginas e o orçamento de uso. |
 | `support_agent/agent.py` | Instrução do agente, lista de tools, callbacks, prazo e retry da chamada ao modelo. |
 | `support_agent/tools.py` | As quatro tools. Valida entrada, chama regra e API, converte erro em resposta estruturada. |
 | `support_agent/rules.py` | Elegibilidade e valor do reembolso. Python puro, sem rede e sem relógio. |
