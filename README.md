@@ -109,6 +109,17 @@ Feito em 11/12/2026, em Linux (WSL2).
   leva à entrada com "Sua sessão expirou". O log teve `login failed` e
   `login succeeded`, sem a senha. Foi aí que apareceu o 403 do ADK com
   `Origin: null` (decisão 51), já corrigido. Nenhuma mensagem foi ao modelo.
+- A decisão 51 publicada em 14/12/2026 (imagem `b54e598`) e conferida pelo
+  domínio: o `run.app` direto responde 403; sem sessão, a raiz é a página de
+  entrada, com a CSP sem script, `form-action 'self'` e os outros cabeçalhos,
+  e a API responde 401 sem `WWW-Authenticate`; a senha errada volta com o
+  aviso; a certa grava o cookie e abre o chat, que cria a conversa; `/docs`,
+  `/openapi.json`, `/run_sse`, `/version`, a listagem de sessões e `PUT /login`
+  respondem 404. Num Chromium, pelo formulário do domínio, a entrada e uma
+  conversa real (o pedido `LBR-1004`, com o Gemini) funcionaram sem erro no
+  console. O Cloud Logging teve `login failed` e `login succeeded`, e nenhuma
+  linha com a senha ou com o chute errado. O limite de tentativas não foi
+  forçado em produção.
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
   consulta, reembolso com confirmação e a pergunta do documento envenenado.
 - A página de conversa em um navegador de verdade (Chromium, tela de computador
@@ -191,8 +202,6 @@ Feito em 11/12/2026, em Linux (WSL2).
 
 **Escrito e não executado**
 
-- A página de entrada publicada (decisão 51): o deploy espera o ok do dono do
-  projeto. Até lá, o serviço no ar continua com o HTTP Basic.
 - Exportação para um coletor OTLP (`OTEL_DESTINATION=otlp`).
 
 **Limites que você deve conhecer**
