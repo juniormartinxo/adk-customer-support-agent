@@ -89,8 +89,10 @@ Feito em 11/12/2026, em Linux (WSL2).
 **Executado de verdade**
 
 - Lint e os 296 testes sem chave.
-- Os 6 testes com o Gemini real (`gemini-3.5-flash-lite`): os dois eval sets e os
-  quatro de `test_real_model.py`.
+- Os 18 testes com o Gemini real (`gemini-3.5-flash-lite`) numa rodada só, em
+  14/12/2026, no código das decisões 39 a 50: os dois eval sets, os quatro de
+  `test_real_model.py` e os 12 ataques pela conversa, com o índice local. Uma
+  rodada não prova que passam sempre (decisão 38).
 - Build da imagem e `docker compose up`, com uma conversa completa por HTTP:
   consulta, reembolso com confirmação e a pergunta do documento envenenado.
 - A página de conversa em um navegador de verdade (Chromium, tela de computador
@@ -165,8 +167,8 @@ Feito em 11/12/2026, em Linux (WSL2).
   (na terceira ela não o entrega, e o teste é pulado). O primeiro eval falhou e
   mostrou um defeito de descrição de tool, corrigido (decisão 37). É o modo de
   busca do serviço publicado.
-- O workflow do GitHub Actions, no repositório privado: lint, formatação e os
-  testes sem chave, com os 6 do modelo real pulados. A primeira execução
+- O workflow do GitHub Actions: lint, formatação e os testes sem chave, com os
+  do modelo real pulados. A primeira execução
   falhou porque o workflow pedia uma versão da action `setup-uv` que não existe;
   a versão foi fixada e a execução seguinte passou.
 
